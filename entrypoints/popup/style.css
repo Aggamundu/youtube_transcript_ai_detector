@@ -1,0 +1,37 @@
+:root {
+  font-family: system-ui, Arial, sans-serif;
+  line-height: 1.4;
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  width: 320px;
+}
+
+.popup {
+  padding: 16px;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+}
+
+.status {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+
+.toggle {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.note {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  opacity: 0.75;
+}

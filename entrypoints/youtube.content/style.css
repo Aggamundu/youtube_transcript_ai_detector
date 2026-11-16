@@ -1,0 +1,76 @@
+.ais-root {
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
+  color: inherit;
+  margin: 8px 0;
+}
+
+/* Shorts anchor is unverified; adjust once checked against the live page. */
+.ais-shorts {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  margin: 0;
+  color: #fff;
+}
+
+.ais-pill,
+.ais-button {
+  display: inline-block;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(128, 128, 128, 0.22);
+  color: inherit;
+  font: inherit;
+  cursor: default;
+}
+
+button.ais-pill,
+.ais-button {
+  cursor: pointer;
+}
+
+.ais-shorts .ais-pill,
+.ais-shorts .ais-button {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.ais-few {
+  background: rgba(46, 160, 67, 0.25);
+}
+
+.ais-some {
+  background: rgba(210, 153, 34, 0.3);
+}
+
+.ais-many {
+  background: rgba(218, 54, 51, 0.3);
+}
+
+.ais-detail {
+  max-width: 420px;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(128, 128, 128, 0.15);
+}
+
+.ais-shorts .ais-detail {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.ais-detail p {
+  margin: 0 0 6px;
+}
+
+.ais-detail ul {
+  margin: 0 0 6px;
+  padding-left: 18px;
+}
+
+.ais-meta {
+  opacity: 0.7;
+}

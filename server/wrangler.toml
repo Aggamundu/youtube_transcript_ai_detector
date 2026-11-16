@@ -1,0 +1,17 @@
+name = "ai-script-check"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# Create the namespaces with `wrangler kv namespace create LIMITS` and `... CACHE`, then paste the ids here.
+[[kv_namespaces]]
+binding = "LIMITS"
+id = "REPLACE_WITH_LIMITS_NAMESPACE_ID"
+
+[[kv_namespaces]]
+binding = "CACHE"
+id = "REPLACE_WITH_CACHE_NAMESPACE_ID"
+
+[vars]
+DAILY_SPEND_CAP_USD = "5"
+
+# Set the secret with `wrangler secret put ANTHROPIC_API_KEY`. Set KILL_SWITCH=on to stop all analysis.
