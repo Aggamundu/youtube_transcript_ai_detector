@@ -88,7 +88,10 @@ export class AnalysisController {
     }
     const settings = await getSettings();
     if (settings.autoAnalyze && settings.disclosureAccepted) {
-      this.autoTimer = setTimeout(() => void this.run(), autoDwellMs);
+      // Skip the automatic check if the user already started one from the launcher.
+      this.autoTimer = setTimeout(() => {
+        if (this.state.phase === 'idle') void this.run();
+      }, autoDwellMs);
     }
   }
 

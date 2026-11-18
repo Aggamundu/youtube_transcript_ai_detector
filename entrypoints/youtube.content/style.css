@@ -1,76 +1,326 @@
+/* Sizes are in px because YouTube sets html { font-size: 10px }, which would shrink rem units. */
 .ais-root {
+  --ais-bg: #ffffff;
+  --ais-fg: #0f0f0f;
+  --ais-muted: #606060;
+  --ais-border: rgba(0, 0, 0, 0.1);
+  --ais-surface: #f2f2f2;
+  --ais-accent: #4f46e5;
+  --ais-accent-fg: #ffffff;
+  --ais-few: #1a7f37;
+  --ais-few-bg: #e6f4ea;
+  --ais-some: #9a6700;
+  --ais-some-bg: #fff4d6;
+  --ais-many: #c62828;
+  --ais-many-bg: #fdecea;
+  --ais-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
   font-family: Roboto, Arial, sans-serif;
-  font-size: 13px;
-  line-height: 1.4;
-  color: inherit;
-  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ais-fg);
 }
 
-/* Shorts anchor is unverified; adjust once checked against the live page. */
-.ais-shorts {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  z-index: 10;
-  margin: 0;
-  color: #fff;
+.ais-root.ais-dark {
+  --ais-bg: #212121;
+  --ais-fg: #f1f1f1;
+  --ais-muted: #aaaaaa;
+  --ais-border: rgba(255, 255, 255, 0.12);
+  --ais-surface: #303030;
+  --ais-accent: #6d64f5;
+  --ais-few: #57d27a;
+  --ais-few-bg: rgba(87, 210, 122, 0.14);
+  --ais-some: #f2c14e;
+  --ais-some-bg: rgba(242, 193, 78, 0.14);
+  --ais-many: #ff7b72;
+  --ais-many-bg: rgba(255, 123, 114, 0.14);
+  --ais-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
 }
 
-.ais-pill,
-.ais-button {
-  display: inline-block;
-  padding: 4px 12px;
+.ais-root *,
+.ais-root *::before,
+.ais-root *::after {
+  box-sizing: border-box;
+}
+
+/* Collapsed tab docked to the right edge, below YouTube's masthead. */
+.ais-launcher {
+  position: fixed;
+  top: 88px;
+  right: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 44px;
+  padding: 0 0 0 4px;
   border: 0;
-  border-radius: 16px;
-  background: rgba(128, 128, 128, 0.22);
-  color: inherit;
-  font: inherit;
-  cursor: default;
+  border-radius: 12px 0 0 12px;
+  background: var(--ais-accent);
+  color: var(--ais-accent-fg);
+  box-shadow: var(--ais-shadow);
+  cursor: pointer;
+  transform: translateX(6px);
+  transition: transform 150ms ease;
 }
 
-button.ais-pill,
-.ais-button {
+.ais-launcher:hover,
+.ais-launcher:focus-visible {
+  transform: translateX(0);
+}
+
+.ais-launcher:focus-visible {
+  outline: 2px solid var(--ais-fg);
+  outline-offset: 2px;
+}
+
+/* Result marker on the collapsed tab. */
+.ais-dot {
+  position: absolute;
+  top: 6px;
+  left: 8px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ais-accent);
+  border-radius: 50%;
+}
+
+.ais-dot.ais-band-few {
+  background: var(--ais-few);
+}
+
+.ais-dot.ais-band-some {
+  background: var(--ais-some);
+}
+
+.ais-dot.ais-band-many {
+  background: var(--ais-many);
+}
+
+.ais-dot.ais-band-insufficient {
+  background: var(--ais-muted);
+}
+
+.ais-spinner {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ais-spin 0.8s linear infinite;
+}
+
+@keyframes ais-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Expanded card. */
+.ais-panel {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 96px);
+  overflow: hidden;
+  border: 1px solid var(--ais-border);
+  border-radius: 14px;
+  background: var(--ais-bg);
+  color: var(--ais-fg);
+  box-shadow: var(--ais-shadow);
+  animation: ais-in 140ms ease-out;
+}
+
+@keyframes ais-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.ais-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px 12px 16px;
+  border-bottom: 1px solid var(--ais-border);
+}
+
+.ais-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ais-accent);
+  color: var(--ais-accent-fg);
+}
+
+.ais-title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ais-close {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ais-muted);
+  font-size: 22px;
+  line-height: 1;
   cursor: pointer;
 }
 
-.ais-shorts .ais-pill,
-.ais-shorts .ais-button {
-  background: rgba(0, 0, 0, 0.6);
+.ais-close:hover,
+.ais-close:focus-visible {
+  background: var(--ais-surface);
+  color: var(--ais-fg);
 }
 
-.ais-few {
-  background: rgba(46, 160, 67, 0.25);
+.ais-body {
+  padding: 16px;
+  overflow-y: auto;
 }
 
-.ais-some {
-  background: rgba(210, 153, 34, 0.3);
+.ais-body p {
+  margin: 0 0 12px;
 }
 
-.ais-many {
-  background: rgba(218, 54, 51, 0.3);
+.ais-primary,
+.ais-secondary {
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.ais-detail {
-  max-width: 420px;
-  margin-top: 6px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(128, 128, 128, 0.15);
+.ais-primary {
+  background: var(--ais-accent);
+  color: var(--ais-accent-fg);
 }
 
-.ais-shorts .ais-detail {
-  background: rgba(0, 0, 0, 0.7);
+.ais-primary:hover {
+  filter: brightness(1.08);
 }
 
-.ais-detail p {
-  margin: 0 0 6px;
+.ais-secondary {
+  background: var(--ais-surface);
+  color: var(--ais-fg);
 }
 
-.ais-detail ul {
-  margin: 0 0 6px;
-  padding-left: 18px;
+.ais-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ais-muted);
 }
 
-.ais-meta {
-  opacity: 0.7;
+.ais-loading .ais-spinner {
+  color: var(--ais-accent);
+}
+
+.ais-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--ais-muted);
+  border-radius: 10px;
+  background: var(--ais-surface);
+}
+
+.ais-verdict.ais-band-few {
+  border-color: var(--ais-few);
+  background: var(--ais-few-bg);
+}
+
+.ais-verdict.ais-band-some {
+  border-color: var(--ais-some);
+  background: var(--ais-some-bg);
+}
+
+.ais-verdict.ais-band-many {
+  border-color: var(--ais-many);
+  background: var(--ais-many-bg);
+}
+
+.ais-verdict-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ais-confidence,
+.ais-muted {
+  color: var(--ais-muted);
+  font-size: 13px;
+}
+
+.ais-subhead {
+  margin: 4px 0 8px;
+  color: var(--ais-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ais-signals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.ais-signals li {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ais-surface);
+}
+
+.ais-signals q {
+  display: block;
+  margin-bottom: 4px;
+  font-style: italic;
+}
+
+.ais-signals span {
+  color: var(--ais-muted);
+  font-size: 13px;
+}
+
+.ais-body .ais-meta {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--ais-border);
+  color: var(--ais-muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ais-launcher,
+  .ais-panel {
+    transition: none;
+    animation: none;
+  }
+
+  .ais-spinner {
+    animation-duration: 2s;
+  }
 }

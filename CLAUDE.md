@@ -23,7 +23,7 @@ A Chrome MV3 extension (WXT + React 19) that estimates whether a YouTube video o
 
 Request flow for one check:
 
-1. `entrypoints/youtube.content/` (isolated world) watches navigation (`wxt:locationchange`, `yt-navigate-finish`), keeps one `AnalysisController` per video ID, and renders `components/Badge.tsx` in a shadow root. Stale results after navigation are dropped via `dispose()`.
+1. `entrypoints/youtube.content/` (isolated world) watches navigation (`wxt:locationchange`, `yt-navigate-finish`), keeps one `AnalysisController` per video ID, and renders `components/Badge.tsx` (a floating launcher fixed to the top-right edge that opens a result panel) in one shadow root appended to `<body>`. Stale results after navigation are dropped via `dispose()`.
 2. It posts a window message to `entrypoints/youtube-main.content.ts` (`world: 'MAIN'`), which reads the player response and tries the caption fallbacks in order: `baseUrl` with `fmt=json3`, the player's own signed (`pot`) request captured by hooking fetch/XHR, then the transcript panel. Replies are validated as untrusted. This file cannot use WXT's `browser` API.
 3. The content script sends the transcript to `entrypoints/background.ts`, which calls `utils/analyze.ts`: local cache, the local gate in `utils/transcript-gate.ts` (English only, 150-word minimum, confidence caps), an in-flight guard in `storage.session`, then the backend through `utils/api.ts`. The background worker keeps no in-memory state.
 4. `server/src/index.ts` validates, checks the shared cache (key includes a transcript hash and model version), enforces per-install, per-IP and daily-spend limits, calls `claude-haiku-5-5`, and returns a band. `server/src/analysis.ts` holds the prompt, parsing and the placeholder calibration cut-offs.
@@ -32,4 +32,4 @@ The popup reads the active tab's state by messaging the content script (`getStat
 
 ## Things not yet verified
 
-Nothing has been run against live YouTube. The badge anchors (`WATCH_ANCHOR`, `SHORTS_ANCHOR`), the Shorts player ID, the transcript-panel selectors and Shorts caption behaviour are unconfirmed. The calibration cut-offs and the 150/300-word thresholds are placeholders until the labelled evaluation in PLAN.md is done. Model price defaults in `server/src/index.ts` are Haiku 5.5 list prices (cached 2026-10-06); update them if the model or its pricing changes.
+Nothing has been run against live YouTube. The launcher's position against YouTube's own fixed elements, the Shorts player ID, the transcript-panel selectors and Shorts caption behaviour are unconfirmed. The calibration cut-offs and the 150/300-word thresholds are placeholders until the labelled evaluation in PLAN.md is done. Model price defaults in `server/src/index.ts` are Haiku 5.5 list prices (cached 2026-10-06); update them if the model or its pricing changes.

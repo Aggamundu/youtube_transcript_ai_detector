@@ -10,6 +10,10 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   // Keep Vite's dependency cache outside Dropbox, which locks files mid-rename and causes EBUSY errors.
   vite: () => ({ cacheDir: join(tmpdir(), 'ai-script-check-vite') }),
+  // Dev only: the browser `wxt` opens loads this test video; builds are unaffected.
+  webExt: {
+    startUrls: ['https://www.youtube.com/watch?v=q6fgVVmdpgY'],
+  },
   manifest: {
     name: 'AI Script Check for YouTube',
     description: 'Estimates whether a YouTube video or Short has an AI-written script. Not proof of authorship.',
