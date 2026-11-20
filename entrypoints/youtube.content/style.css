@@ -101,6 +101,18 @@
   background: var(--ais-muted);
 }
 
+/* One-time consent is needed before automatic checks can run. */
+.ais-dot.ais-band-attention {
+  background: var(--ais-accent-fg);
+  animation: ais-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes ais-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .ais-spinner {
   display: inline-block;
   flex: none;
@@ -305,6 +317,309 @@
   font-size: 13px;
 }
 
+/* Wider card when there is a section breakdown to show. */
+.ais-panel.ais-panel-wide {
+  width: 400px;
+}
+
+.ais-verdict-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ais-verdict-score {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ais-fill-few {
+  background: var(--ais-few);
+}
+
+.ais-fill-some {
+  background: var(--ais-some);
+}
+
+.ais-fill-many {
+  background: var(--ais-many);
+}
+
+.ais-text-few {
+  color: var(--ais-few);
+}
+
+.ais-text-some {
+  color: var(--ais-some);
+}
+
+.ais-text-many {
+  color: var(--ais-many);
+}
+
+.ais-meter {
+  position: relative;
+  height: 6px;
+  margin: 6px 0 4px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ais-border);
+}
+
+.ais-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+}
+
+.ais-meter-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ais-bg);
+}
+
+.ais-breakdown {
+  margin-bottom: 14px;
+}
+
+/* Keeps the heading and strip visible while scrolling a long section list (offset cancels the body padding). */
+.ais-breakdown-sticky {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 8px 16px 2px;
+  background: var(--ais-bg);
+}
+
+.ais-breakdown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ais-breakdown-head .ais-subhead {
+  margin: 0;
+}
+
+.ais-segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--ais-surface);
+}
+
+.ais-segmented button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ais-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ais-segmented button[aria-pressed='true'] {
+  background: var(--ais-bg);
+  color: var(--ais-fg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+/* Heat strip: the transcript from start to end, one segment per section. */
+.ais-strip {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+}
+
+.ais-strip-seg {
+  flex-basis: 0;
+  min-width: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.ais-strip-seg:hover,
+.ais-strip-seg:focus-visible {
+  outline: 2px solid var(--ais-fg);
+  outline-offset: 1px;
+}
+
+.ais-strip-legend {
+  display: flex;
+  justify-content: space-between;
+  margin: 2px 0 10px;
+  color: var(--ais-muted);
+  font-size: 11px;
+}
+
+.ais-chunks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ais-chunk {
+  padding: 8px 12px 10px;
+  border-radius: 10px;
+  background: var(--ais-surface);
+  /* Clears the sticky strip when a section is scrolled into view. */
+  scroll-margin: 96px 0 8px;
+}
+
+.ais-chunk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ais-chunk-title {
+  font-weight: 600;
+}
+
+.ais-chunk-tag {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ais-chunk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ais-chunk-row .ais-chunk-head {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Clickable timestamp that seeks the video to the section. */
+.ais-time {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ais-bg);
+  color: var(--ais-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.ais-time:hover,
+.ais-time:focus-visible {
+  background: var(--ais-accent);
+  color: var(--ais-accent-fg);
+}
+
+.ais-kicker {
+  color: var(--ais-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Verdict breakdown: how much of the speech falls in each band. */
+.ais-vb {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ais-border);
+}
+
+.ais-vb-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.ais-vb-bar span {
+  flex-basis: 0;
+  min-width: 3px;
+}
+
+.ais-vb-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.ais-vb-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ais-vb-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.ais-vb-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.ais-vb-count {
+  color: var(--ais-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ais-chunk-score {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ais-body .ais-chunk-text {
+  display: -webkit-box;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--ais-muted);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ais-chunk.ais-open .ais-chunk-text {
+  display: block;
+  color: var(--ais-fg);
+}
+
 .ais-body .ais-meta {
   margin: 0;
   padding-top: 12px;
@@ -322,5 +637,9 @@
 
   .ais-spinner {
     animation-duration: 2s;
+  }
+
+  .ais-dot.ais-band-attention {
+    animation: none;
   }
 }

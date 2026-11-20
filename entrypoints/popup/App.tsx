@@ -48,11 +48,12 @@ function App() {
           disabled={!settings}
           onChange={(e) => void toggleAuto(e.target.checked)}
         />
-        Check videos automatically
+        Check every video automatically
       </label>
       <p className="note">
         Checking sends the video ID and its caption text to our server for analysis, along with a random install ID used
         for usage limits. Transcripts are not stored. With automatic checking on, this includes every video you watch.
+        Turn it off to check only when you click the launcher.
       </p>
       <p className="note">Results are estimates based on writing patterns, not proof of how a script was written.</p>
     </main>

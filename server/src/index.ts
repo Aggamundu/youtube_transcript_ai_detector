@@ -1,15 +1,23 @@
 import {
   buildUserMessage,
+  detectorToResult,
   hashTranscript,
   MODEL,
   MODEL_VERSION,
+  mockChunkedResult,
   parseModelReply,
   SYSTEM_PROMPT,
 } from './analysis';
 import { bump, type KV, overSpendCap, recordSpend, today } from './limits';
 
 interface Env {
-  ANTHROPIC_API_KEY: string;
+  /** Origin of the trained classifier (ai-text-detector scripts/serve.py), e.g. http://127.0.0.1:8000. When set it replaces the Haiku call. */
+  DETECTOR_URL?: string;
+  /** Sent as X-API-Key to the classifier; must match its DETECTOR_API_KEY. */
+  DETECTOR_API_KEY?: string;
+  /** Bump when the classifier model or threshold changes, so cached verdicts from the old model are not reused. */
+  DETECTOR_VERSION?: string;
+  ANTHROPIC_API_KEY?: string;
   /** Rate-limit counters and the spend total. */
   LIMITS: KV;
   /** Shared verdict cache keyed by video, transcript hash and model version. */
@@ -42,7 +50,7 @@ async function callModel(env: Env, text: string) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-api-key': env.ANTHROPIC_API_KEY,
+      'x-api-key': env.ANTHROPIC_API_KEY ?? '',
       'anthropic-version': '2023-06-01',
     },
     body: JSON.stringify({
@@ -58,6 +66,20 @@ async function callModel(env: Env, text: string) {
   const data: any = await response.json();
   const reply = (data.content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
   return { reply, inputTokens: data.usage?.input_tokens ?? 0, outputTokens: data.usage?.output_tokens ?? 0 };
+}
+
+/** Calls the trained classifier's POST /score and returns its parsed JSON reply. */
+async function callDetector(env: Env, videoId: string, text: string): Promise<unknown> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (env.DETECTOR_API_KEY) headers['x-api-key'] = env.DETECTOR_API_KEY;
+  const response = await fetch(`${env.DETECTOR_URL!.replace(/\/+$/, '')}/score`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ text, video_id: videoId }),
+    signal: AbortSignal.timeout(25_000),
+  });
+  if (!response.ok) throw new Error(`Detector returned ${response.status}: ${(await response.text()).slice(0, 300)}`);
+  return response.json();
 }
 
 /** Handles POST /analyze: validate, check caches and limits, classify, and cache the result. */
@@ -78,16 +100,13 @@ async function analyze(request: Request, env: Env): Promise<Response> {
 
   if (env.MOCK_MODEL === 'on') {
     // Dev only: lets the extension be tested end to end without spending API credit. Not limited, not cached.
-    const quote = text.trim().split(/\s+/).slice(0, 8).join(' ');
-    return json({
-      band: 'some',
-      confidence: 'low',
-      signals: [{ quote, reason: 'Mock result: no model was called' }],
-      modelVersion: 'mock',
-    });
+    // Returns per-chunk scores in the classifier's response shape so the breakdown UI can be exercised.
+    return json(mockChunkedResult(text));
   }
 
-  const cacheKey = `v1:${videoId}:${await hashTranscript(text)}:${MODEL_VERSION}`;
+  const useDetector = Boolean(env.DETECTOR_URL);
+  const version = useDetector ? `detector/${env.DETECTOR_VERSION ?? 'v1'}` : MODEL_VERSION;
+  const cacheKey = `v1:${videoId}:${await hashTranscript(text)}:${version}`;
   const cached = await env.CACHE.get(cacheKey);
   if (cached) return new Response(cached, { headers: { 'content-type': 'application/json' } });
 
@@ -95,6 +114,21 @@ async function analyze(request: Request, env: Env): Promise<Response> {
   const day = today();
   if (!(await bump(env.LIMITS, `install:${installId}:${day}`, PER_INSTALL_DAILY))) return json({ error: 'quota' }, 429);
   if (!(await bump(env.LIMITS, `ip:${ip}:${day}`, PER_IP_DAILY))) return json({ error: 'quota' }, 429);
+
+  if (useDetector) {
+    let raw;
+    try {
+      raw = await callDetector(env, videoId, text);
+    } catch (error) {
+      console.error('[analyze] detector call failed:', error);
+      return json({ error: 'upstream' }, 502);
+    }
+    const result = detectorToResult(raw, text.trim().split(/\s+/).length);
+    if (!result) return json({ error: 'bad transcript size' }, 400);
+    const serialized = JSON.stringify(result);
+    await env.CACHE.put(cacheKey, serialized, { expirationTtl: CACHE_TTL_SECONDS });
+    return new Response(serialized, { headers: { 'content-type': 'application/json' } });
+  }
 
   const capMicroUsd = Number(env.DAILY_SPEND_CAP_USD ?? 5) * 1_000_000;
   if (await overSpendCap(env.LIMITS, capMicroUsd)) return json({ error: 'capacity' }, 503);

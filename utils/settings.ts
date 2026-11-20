@@ -13,11 +13,12 @@ const KEY = 'settings';
 /** Reads settings, creating the install ID on first use. */
 export async function getSettings(): Promise<Settings> {
   const stored = (await browser.storage.local.get(KEY))[KEY] as Partial<Settings> | undefined;
+  // Every video is checked automatically by default; checks still wait until the disclosure is accepted once.
   if (stored?.installId) {
-    return { autoAnalyze: false, disclosureAccepted: false, ...stored } as Settings;
+    return { autoAnalyze: true, disclosureAccepted: false, ...stored } as Settings;
   }
   const created: Settings = {
-    autoAnalyze: false,
+    autoAnalyze: true,
     disclosureAccepted: false,
     ...stored,
     installId: crypto.randomUUID(),

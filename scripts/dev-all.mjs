@@ -18,7 +18,7 @@ function start(cwd) {
 
 ensureServerDeps();
 if (!existsSync('server/.dev.vars')) {
-  console.warn('[dev-all] server/.dev.vars is missing. Add ANTHROPIC_API_KEY=... to it or checks will fail.');
+  console.warn('[dev-all] server/.dev.vars is missing. Add DETECTOR_URL=http://127.0.0.1:8000 (and start the classifier) or ANTHROPIC_API_KEY=..., or checks will fail.');
 }
 
 const children = [start('server'), start('.')];

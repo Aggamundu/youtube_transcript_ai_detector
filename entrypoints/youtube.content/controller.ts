@@ -79,7 +79,7 @@ export class AnalysisController {
     this.listeners.forEach((listener) => listener());
   }
 
-  /** Shows a cached verdict if there is one, and schedules an automatic check when the user opted in. */
+  /** Shows a cached verdict if there is one, and otherwise schedules the automatic check (or asks for consent first). */
   async init(autoDwellMs: number) {
     const cached = await askBackground({ type: 'getCached', videoId: this.videoId }).catch(() => null);
     if (cached?.status === 'ok') {
@@ -87,7 +87,12 @@ export class AnalysisController {
       return;
     }
     const settings = await getSettings();
-    if (settings.autoAnalyze && settings.disclosureAccepted) {
+    if (settings.autoAnalyze && !settings.disclosureAccepted) {
+      // Auto-check is on but nothing may be sent yet; the launcher flags that one-time consent is needed.
+      if (this.state.phase === 'idle') this.setState({ phase: 'consent' });
+      return;
+    }
+    if (settings.autoAnalyze) {
       // Skip the automatic check if the user already started one from the launcher.
       this.autoTimer = setTimeout(() => {
         if (this.state.phase === 'idle') void this.run();

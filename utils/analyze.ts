@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import { requestAnalysis } from './api';
 import { getCachedVerdict, setCachedVerdict } from './cache';
+import { buildChunkScores, cueWordStarts, sanitizeChunks, sanitizeCues, sanitizeProbability } from './chunks';
 import type { BackgroundRequest, BackgroundResponse } from './messages';
 import { getSettings } from './settings';
 import { capConfidence, cleanTranscript, gateTranscript, MAX_CHARS } from './transcript-gate';
@@ -56,10 +57,16 @@ async function analyze(transcript: Transcript): Promise<BackgroundResponse> {
       installId,
     });
     if (response.status !== 'ok') return response;
+    // Chunk ranges come from the backend, so validate them against the text we actually sent.
+    const wordStarts = cueWordStarts(transcript.text, sanitizeCues(transcript.cues, transcript.text.length), cleanTranscript);
+    const chunks = buildChunkScores(text, sanitizeChunks(response.result.chunks, gate.wordCount), wordStarts);
+    const probability = sanitizeProbability(response.result.probability);
     const verdict: Verdict = {
       band: response.result.band,
       confidence: capConfidence(response.result.confidence, gate.confidenceCap),
-      signals: response.result.signals,
+      signals: Array.isArray(response.result.signals) ? response.result.signals : [],
+      ...(probability !== undefined && { probability }),
+      ...(chunks.length > 0 && { chunks }),
       captionKind: transcript.kind,
       wordCount: gate.wordCount,
       modelVersion: response.result.modelVersion,

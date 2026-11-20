@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchCaptionText, parseCaptionRequest } from '../utils/captions';
+import { type CaptionText, EMPTY_CAPTIONS, fetchCaptionText, parseCaptionRequest } from '../utils/captions';
 import { getTranscript, type PlayerResponse, type TranscriptEnv } from '../utils/transcript-source';
 
 const VIDEO = 'dQw4w9WgXcQ';
 const ORIGIN = 'https://www.youtube.com';
 const PAGE_TEXT = 'hello there this is the transcript text';
+const CAPTIONS: CaptionText = { text: PAGE_TEXT, cues: [[0, 0]] };
 
 // A trimmed copy of the json3 shape YouTube returns: events with segments, plus a segment-less timing event.
 const JSON3 = JSON.stringify({
@@ -27,36 +28,47 @@ function makeEnv(overrides: Partial<TranscriptEnv> = {}): TranscriptEnv {
     // The fake never really waits: it reads once, which is enough to model "found" and "timed out".
     waitFor: async (read) => read() ?? null,
     getPlayerResponse: () => playerWith([{ baseUrl: '/api/timedtext?v=x', languageCode: 'en', kind: 'asr' }]),
-    fetchCaptionText: async () => '',
+    fetchCaptionText: async () => EMPTY_CAPTIONS,
     getCapturedUrl: () => undefined,
     refreshCaptured: () => {},
     triggerCaptionLoad: () => {},
-    readTranscriptFromDom: async () => '',
+    readTranscriptFromDom: async () => EMPTY_CAPTIONS,
     debug: () => {},
     ...overrides,
   };
 }
 
 describe('fetchCaptionText', () => {
-  it('parses a json3 caption response into plain text', async () => {
+  it('parses a json3 caption response into text and cue start times', async () => {
     const fetchFn = vi.fn(async () => new Response(JSON3)) as unknown as typeof fetch;
-    expect(await fetchCaptionText('/api/timedtext?v=x', ORIGIN, fetchFn)).toBe(PAGE_TEXT);
+    expect(await fetchCaptionText('/api/timedtext?v=x', ORIGIN, fetchFn)).toEqual({
+      text: PAGE_TEXT,
+      // "hello there" starts at 0s; "this is the transcript text" starts at character 12 and 1.5s.
+      cues: [
+        [0, 0],
+        [12, 1.5],
+      ],
+    });
     expect(String(vi.mocked(fetchFn).mock.calls[0]?.[0])).toContain('fmt=json3');
   });
 
-  it('returns an empty string for the empty 200 YouTube sends without a token', async () => {
+  it('returns empty captions for the empty 200 YouTube sends without a token', async () => {
     const fetchFn = (async () => new Response('')) as typeof fetch;
-    expect(await fetchCaptionText('/api/timedtext?v=x', ORIGIN, fetchFn)).toBe('');
+    expect(await fetchCaptionText('/api/timedtext?v=x', ORIGIN, fetchFn)).toEqual(EMPTY_CAPTIONS);
   });
 
-  it('returns an empty string for HTTP errors, invalid JSON and network failures', async () => {
-    expect(await fetchCaptionText('/x', ORIGIN, (async () => new Response('no', { status: 403 })) as typeof fetch)).toBe('');
-    expect(await fetchCaptionText('/x', ORIGIN, (async () => new Response('<html>')) as typeof fetch)).toBe('');
+  it('returns empty captions for HTTP errors, invalid JSON and network failures', async () => {
+    expect(
+      await fetchCaptionText('/x', ORIGIN, (async () => new Response('no', { status: 403 })) as typeof fetch),
+    ).toEqual(EMPTY_CAPTIONS);
+    expect(await fetchCaptionText('/x', ORIGIN, (async () => new Response('<html>')) as typeof fetch)).toEqual(
+      EMPTY_CAPTIONS,
+    );
     expect(
       await fetchCaptionText('/x', ORIGIN, (async () => {
         throw new TypeError('Failed to fetch');
       }) as typeof fetch),
-    ).toBe('');
+    ).toEqual(EMPTY_CAPTIONS);
   });
 });
 
@@ -80,24 +92,24 @@ describe('parseCaptionRequest', () => {
 
 describe('getTranscript fallback chain', () => {
   it('uses the track URL when it returns captions', async () => {
-    const result = await getTranscript(VIDEO, makeEnv({ fetchCaptionText: async () => PAGE_TEXT }));
+    const result = await getTranscript(VIDEO, makeEnv({ fetchCaptionText: async () => CAPTIONS }));
     expect(result).toEqual({
       ok: true,
-      transcript: { videoId: VIDEO, text: PAGE_TEXT, kind: 'asr', lang: 'en' },
+      transcript: { videoId: VIDEO, text: PAGE_TEXT, kind: 'asr', lang: 'en', cues: CAPTIONS.cues },
     });
   });
 
   it('labels uploaded captions as manual', async () => {
     const env = makeEnv({
       getPlayerResponse: () => playerWith([{ baseUrl: '/t', languageCode: 'en' }]),
-      fetchCaptionText: async () => PAGE_TEXT,
+      fetchCaptionText: async () => CAPTIONS,
     });
     const result = await getTranscript(VIDEO, env);
     expect(result.ok && result.transcript.kind).toBe('manual');
   });
 
   it('prefers English uploaded captions over auto-generated ones', async () => {
-    const fetchCaptionText = vi.fn(async () => PAGE_TEXT);
+    const fetchCaptionText = vi.fn(async () => CAPTIONS);
     const env = makeEnv({
       getPlayerResponse: () =>
         playerWith([
@@ -112,7 +124,7 @@ describe('getTranscript fallback chain', () => {
 
   it('falls back to the player\'s signed request when the track URL is empty (the real failure seen on YouTube)', async () => {
     const signed = `${ORIGIN}/api/timedtext?v=${VIDEO}&pot=abc`;
-    const fetchCaptionText = vi.fn(async (url: string) => (url === signed ? PAGE_TEXT : ''));
+    const fetchCaptionText = vi.fn(async (url: string) => (url === signed ? CAPTIONS : EMPTY_CAPTIONS));
     const triggerCaptionLoad = vi.fn();
     const result = await getTranscript(
       VIDEO,
@@ -128,7 +140,7 @@ describe('getTranscript fallback chain', () => {
     const signed = `${ORIGIN}/api/timedtext?v=${VIDEO}&pot=abc`;
     let loaded = false;
     const env = makeEnv({
-      fetchCaptionText: async (url) => (url === signed ? PAGE_TEXT : ''),
+      fetchCaptionText: async (url) => (url === signed ? CAPTIONS : EMPTY_CAPTIONS),
       getCapturedUrl: () => (loaded ? signed : undefined),
       triggerCaptionLoad: () => {
         loaded = true;
@@ -144,7 +156,7 @@ describe('getTranscript fallback chain', () => {
   });
 
   it('falls back to the transcript panel when both caption fetches are empty', async () => {
-    const result = await getTranscript(VIDEO, makeEnv({ readTranscriptFromDom: async () => PAGE_TEXT }));
+    const result = await getTranscript(VIDEO, makeEnv({ readTranscriptFromDom: async () => CAPTIONS }));
     expect(result.ok && result.transcript).toMatchObject({ text: PAGE_TEXT, lang: 'en', kind: 'asr' });
   });
 

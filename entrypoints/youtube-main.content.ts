@@ -1,4 +1,12 @@
-import { type CaptionTrack, fetchCaptionText, parseCaptionRequest } from '@/utils/captions';
+import {
+  type CaptionText,
+  type CaptionTrack,
+  EMPTY_CAPTIONS,
+  fetchCaptionText,
+  joinCues,
+  parseCaptionRequest,
+  parseTimestamp,
+} from '@/utils/captions';
 import {
   type TranscriptRequestMessage,
   type TranscriptResponseMessage,
@@ -88,26 +96,33 @@ function triggerCaptionLoad(track: CaptionTrack) {
   }
 }
 
-/** Reads the segments of the expanded transcript panel, ignoring timestamps. */
-function readTranscriptPanel(): string {
+/** Reads the segments of the expanded transcript panel, with their timestamps when the panel shows them. */
+function readTranscriptPanel(): CaptionText {
   const panel = document.querySelector(
     'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"][visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]',
   );
-  if (!panel) return '';
-  const segments = panel.querySelectorAll(
-    'ytd-transcript-segment-renderer .segment-text, transcript-segment-view-model span.yt-core-attributed-string',
-  );
-  return Array.from(segments)
-    .map((el) => el.textContent?.trim() ?? '')
-    .filter(Boolean)
-    .join(' ');
+  if (!panel) return EMPTY_CAPTIONS;
+  const rows = panel.querySelectorAll('ytd-transcript-segment-renderer');
+  if (rows.length > 0) {
+    // Unverified selectors: rows without a readable timestamp make the whole result drop its cue times.
+    const lines = Array.from(rows, (row) => ({
+      text: row.querySelector('.segment-text')?.textContent ?? '',
+      start: parseTimestamp(row.querySelector('.segment-timestamp')?.textContent ?? ''),
+    }));
+    const timed = lines.every((line) => line.start !== null);
+    const captions = joinCues(lines.map((line) => ({ text: line.text, start: line.start ?? 0 })));
+    return timed ? captions : { text: captions.text, cues: [] };
+  }
+  // Newer panel markup: text only.
+  const segments = panel.querySelectorAll('transcript-segment-view-model span.yt-core-attributed-string');
+  return { text: joinCues(Array.from(segments, (el) => ({ text: el.textContent ?? '', start: 0 }))).text, cues: [] };
 }
 
 /** Opens the transcript panel from the description on watch pages and reads it. */
-async function readTranscriptFromDom(): Promise<string> {
-  if (location.pathname.startsWith('/shorts/')) return '';
+async function readTranscriptFromDom(): Promise<CaptionText> {
+  if (location.pathname.startsWith('/shorts/')) return EMPTY_CAPTIONS;
   const alreadyOpen = readTranscriptPanel();
-  if (alreadyOpen) return alreadyOpen;
+  if (alreadyOpen.text) return alreadyOpen;
   // The transcript button only exists once the description is expanded.
   const expand = document.querySelector('ytd-text-inline-expander #expand') as HTMLElement | null;
   expand?.click();
@@ -116,7 +131,10 @@ async function readTranscriptFromDom(): Promise<string> {
     PANEL_WAIT_MS,
   );
   button?.click();
-  return (await waitFor(() => readTranscriptPanel() || null, PANEL_WAIT_MS)) ?? '';
+  return (await waitFor(() => {
+    const captions = readTranscriptPanel();
+    return captions.text ? captions : null;
+  }, PANEL_WAIT_MS)) ?? EMPTY_CAPTIONS;
 }
 
 const env: TranscriptEnv = {

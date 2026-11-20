@@ -1,4 +1,4 @@
-import { type CaptionTrack, isAsr, pickCaptionTrack } from './captions';
+import { type CaptionText, type CaptionTrack, isAsr, pickCaptionTrack } from './captions';
 import type { TranscriptResponse } from './types';
 
 export const PLAYER_WAIT_MS = 30_000;
@@ -13,11 +13,11 @@ export interface PlayerResponse {
 export interface TranscriptEnv {
   waitFor<T>(read: () => T | null | undefined, timeoutMs: number): Promise<T | null>;
   getPlayerResponse(videoId: string): PlayerResponse | null;
-  fetchCaptionText(url: string): Promise<string>;
+  fetchCaptionText(url: string): Promise<CaptionText>;
   getCapturedUrl(videoId: string): string | undefined;
   refreshCaptured(): void;
   triggerCaptionLoad(track: CaptionTrack): void;
-  readTranscriptFromDom(): Promise<string>;
+  readTranscriptFromDom(): Promise<CaptionText>;
   debug(...args: unknown[]): void;
 }
 
@@ -30,15 +30,22 @@ export async function getTranscript(videoId: string, env: TranscriptEnv): Promis
   const track = pickCaptionTrack(response.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []);
   if (!track) return { ok: false, reason: 'none' };
 
-  const found = (text: string): TranscriptResponse => ({
+  /** Builds the success response, leaving out cue times when there are none. */
+  const found = ({ text, cues }: CaptionText): TranscriptResponse => ({
     ok: true,
-    transcript: { videoId, text, kind: isAsr(track) ? 'asr' : 'manual', lang: track.languageCode },
+    transcript: {
+      videoId,
+      text,
+      kind: isAsr(track) ? 'asr' : 'manual',
+      lang: track.languageCode,
+      ...(cues.length > 0 && { cues }),
+    },
   });
 
   env.debug('track', track.languageCode, track.kind ?? 'manual');
-  let text = await env.fetchCaptionText(track.baseUrl);
-  env.debug('step 2 (baseUrl) chars:', text.length);
-  if (text) return found(text);
+  let captions = await env.fetchCaptionText(track.baseUrl);
+  env.debug('step 2 (baseUrl) chars:', captions.text.length);
+  if (captions.text) return found(captions);
 
   env.refreshCaptured();
   if (!env.getCapturedUrl(videoId)) {
@@ -51,12 +58,12 @@ export async function getTranscript(videoId: string, env: TranscriptEnv): Promis
   const signedUrl = env.getCapturedUrl(videoId);
   env.debug('step 3 (captured request):', signedUrl ? 'found' : 'none');
   if (signedUrl) {
-    text = await env.fetchCaptionText(signedUrl);
-    env.debug('step 3 chars:', text.length);
-    if (text) return found(text);
+    captions = await env.fetchCaptionText(signedUrl);
+    env.debug('step 3 chars:', captions.text.length);
+    if (captions.text) return found(captions);
   }
 
-  text = await env.readTranscriptFromDom();
-  env.debug('step 4 (transcript panel) chars:', text.length);
-  return text ? found(text) : { ok: false, reason: 'gated' };
+  captions = await env.readTranscriptFromDom();
+  env.debug('step 4 (transcript panel) chars:', captions.text.length);
+  return captions.text ? found(captions) : { ok: false, reason: 'gated' };
 }

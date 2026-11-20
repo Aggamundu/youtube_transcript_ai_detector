@@ -5,7 +5,30 @@ export interface CaptionTrack {
 }
 
 interface Json3Event {
+  tStartMs?: number;
   segs?: { utf8?: string }[];
+}
+
+/** Caption text plus where each caption line starts: [character offset into text, start time in seconds]. */
+export interface CaptionText {
+  text: string;
+  cues: [number, number][];
+}
+
+export const EMPTY_CAPTIONS: CaptionText = { text: '', cues: [] };
+
+/** Joins caption lines with spaces, recording each line's character offset and start time. */
+export function joinCues(lines: { text: string; start: number }[]): CaptionText {
+  let text = '';
+  const cues: [number, number][] = [];
+  for (const line of lines) {
+    const clean = line.text.replace(/\s+/g, ' ').trim();
+    if (!clean) continue;
+    if (text) text += ' ';
+    cues.push([text.length, line.start]);
+    text += clean;
+  }
+  return { text, cues };
 }
 
 /** Returns true for a caption track that is YouTube's auto-generated speech recognition. */
@@ -49,25 +72,42 @@ export function parseCaptionRequest(url: string, origin: string): { videoId: str
   }
 }
 
-/** Fetches a caption URL as json3 and returns its text, or an empty string when the response is empty or unusable. */
-export async function fetchCaptionText(url: string, origin: string, fetchFn: typeof fetch = fetch): Promise<string> {
+/** Fetches a caption URL as json3 and returns its text and cue times, or empty captions when unusable. */
+export async function fetchCaptionText(
+  url: string,
+  origin: string,
+  fetchFn: typeof fetch = fetch,
+): Promise<CaptionText> {
   try {
     const response = await fetchFn(toJson3Url(url, origin), { credentials: 'include' });
-    if (!response.ok) return '';
+    if (!response.ok) return EMPTY_CAPTIONS;
     const body = await response.text();
-    return body ? parseJson3(JSON.parse(body)) : '';
+    return body ? parseJson3Cues(JSON.parse(body)) : EMPTY_CAPTIONS;
   } catch {
-    return '';
+    return EMPTY_CAPTIONS;
   }
+}
+
+/** Parses a json3 caption document into text plus the start time of each caption line. */
+export function parseJson3Cues(data: unknown): CaptionText {
+  const events = (data as { events?: Json3Event[] } | null)?.events;
+  if (!Array.isArray(events)) return EMPTY_CAPTIONS;
+  return joinCues(
+    events.map((event) => ({
+      text: (event.segs ?? []).map((seg) => seg.utf8 ?? '').join(''),
+      start: Number.isFinite(event.tStartMs) ? (event.tStartMs as number) / 1000 : 0,
+    })),
+  );
 }
 
 /** Joins the segments of a json3 caption document into plain text. */
 export function parseJson3(data: unknown): string {
-  const events = (data as { events?: Json3Event[] } | null)?.events;
-  if (!Array.isArray(events)) return '';
-  return events
-    .map((event) => (event.segs ?? []).map((seg) => seg.utf8 ?? '').join(''))
-    .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join(' ');
+  return parseJson3Cues(data).text;
+}
+
+/** Parses a transcript-panel timestamp such as "1:05" or "1:02:03" into seconds, or null if malformed. */
+export function parseTimestamp(label: string): number | null {
+  const parts = label.trim().split(':');
+  if (parts.length < 2 || parts.length > 3 || !parts.every((p) => /^\d{1,2}$/.test(p))) return null;
+  return parts.reduce((total, part) => total * 60 + Number(part), 0);
 }

@@ -13,5 +13,11 @@ id = "REPLACE_WITH_CACHE_NAMESPACE_ID"
 
 [vars]
 DAILY_SPEND_CAP_USD = "5"
+# Trained classifier (ai-text-detector, scripts/serve.py). When DETECTOR_URL is set it replaces the Haiku call.
+# Must be an HTTPS origin the Worker can reach in production. Bump DETECTOR_VERSION whenever the model or
+# threshold changes so old cached verdicts are not reused.
+# DETECTOR_URL = "https://detector.example.com"
+# DETECTOR_VERSION = "round3-t0.5"
 
-# Set the secret with `wrangler secret put ANTHROPIC_API_KEY`. Set KILL_SWITCH=on to stop all analysis.
+# Secrets: `wrangler secret put DETECTOR_API_KEY` (must match the classifier's DETECTOR_API_KEY), or
+# `wrangler secret put ANTHROPIC_API_KEY` for the Haiku fallback. Set KILL_SWITCH=on to stop all analysis.

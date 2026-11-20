@@ -6,7 +6,7 @@ For each function you write, add a one sentence comment explaining what it does.
 
 ## Overview
 
-A Chrome MV3 extension (WXT + React 19) that estimates whether a YouTube video or Short has an AI-written script, plus a Cloudflare Worker backend in `server/`. [PLAN.md](PLAN.md) holds the design and [PLAN-EXPLAINED.md](PLAN-EXPLAINED.md) explains the choices. Results are bands, never a yes/no verdict, and wording must not accuse creators.
+A Chrome MV3 extension (WXT + React 19) that estimates whether a YouTube video or Short has an AI-written script, plus a Cloudflare Worker backend in `server/`. [PLAN.md](PLAN.md) holds the design and [PLAN-EXPLAINED.md](PLAN-EXPLAINED.md) explains the choices. Results are a three-way verdict per band (likely AI-written / unclear / likely human-written, see `bandLabel` in `utils/labels.ts`), always shown with the "not proof" disclaimer; wording must not accuse creators.
 
 ## Commands
 
@@ -15,7 +15,8 @@ A Chrome MV3 extension (WXT + React 19) that estimates whether a YouTube video o
 - `npm run compile` — type-check with `tsc --noEmit`
 - `npm test` — Vitest; run one file with `npx vitest run tests/utils.test.ts`
 - `WXT_API_URL=<origin>` — backend origin baked into the build and the manifest host permission (default `http://localhost:8787`, see `.env.example`)
-- `server/`: `npm install` then `npm run dev` there to run the Worker; it needs the KV ids in `server/wrangler.toml` and `wrangler secret put ANTHROPIC_API_KEY`
+- `server/`: `npm install` then `npm run dev` there to run the Worker; it needs the KV ids in `server/wrangler.toml`, and either `DETECTOR_URL` (+ secret `DETECTOR_API_KEY`) for the trained classifier or `wrangler secret put ANTHROPIC_API_KEY` for the Haiku fallback
+- Local classifier: in `../ai-text-detector`, run `.venv\Scripts\python.exe scripts\serve.py --model runs\round3\model` (port 8000), and put `DETECTOR_URL=http://127.0.0.1:8000` and `MOCK_MODEL=off` in `server/.dev.vars`
 
 `npm install` runs `wxt prepare`, which generates `.wxt/`; `tsconfig.json` extends it, so type-checking fails until it exists. `server/src/index.ts` and `limits.ts` are excluded from the root type-check because they need Worker types; `server/src/analysis.ts` is pure and is tested from `tests/`.
 
@@ -26,7 +27,9 @@ Request flow for one check:
 1. `entrypoints/youtube.content/` (isolated world) watches navigation (`wxt:locationchange`, `yt-navigate-finish`), keeps one `AnalysisController` per video ID, and renders `components/Badge.tsx` (a floating launcher fixed to the top-right edge that opens a result panel) in one shadow root appended to `<body>`. Stale results after navigation are dropped via `dispose()`.
 2. It posts a window message to `entrypoints/youtube-main.content.ts` (`world: 'MAIN'`), which reads the player response and tries the caption fallbacks in order: `baseUrl` with `fmt=json3`, the player's own signed (`pot`) request captured by hooking fetch/XHR, then the transcript panel. Replies are validated as untrusted. This file cannot use WXT's `browser` API.
 3. The content script sends the transcript to `entrypoints/background.ts`, which calls `utils/analyze.ts`: local cache, the local gate in `utils/transcript-gate.ts` (English only, 150-word minimum, confidence caps), an in-flight guard in `storage.session`, then the backend through `utils/api.ts`. The background worker keeps no in-memory state.
-4. `server/src/index.ts` validates, checks the shared cache (key includes a transcript hash and model version), enforces per-install, per-IP and daily-spend limits, calls `claude-haiku-5-5`, and returns a band. `server/src/analysis.ts` holds the prompt, parsing and the placeholder calibration cut-offs.
+4. `server/src/index.ts` validates, checks the shared cache (key includes a transcript hash and model version), enforces per-install and per-IP limits, and calls the trained classifier's `POST /score` when `DETECTOR_URL` is set (`detectorToResult` in `server/src/analysis.ts` maps its video score and chunk word ranges to a band, confidence and chunks). Without it, it falls back to `claude-haiku-5-5` (with the daily-spend cap) and its prompt. Bands: `PROBABILITY_BANDS` = some 0.1 / many 0.5, where 0.5 is the classifier's calibrated threshold (~0.01% of human videos, ~90% of AI); mirror any change in `CHUNK_BANDS` and in the classifier's `detector.json`.
+
+For the trained classifier (`ai-text-detector`), the backend may also return `probability` (0-1) and `chunks: [{start, end, probability}]` as whitespace-word ranges of the text it received. `utils/chunks.ts` validates them, adds excerpts and bands (cut-offs mirrored in `server/src/analysis.ts`), and the panel shows an overall card, a heat strip and a per-section list. With `MOCK_MODEL=on` the Worker returns fake chunk scores in this shape. Section timestamps come from caption cue times (`Transcript.cues`, `[char offset, seconds]` from json3 `tStartMs` or the transcript panel), mapped to word positions by `cueWordStarts`; clicking one calls `utils/player.ts` to seek the page's `<video>`. Auto-check is on by default but waits for the one-time disclosure.
 
 The popup reads the active tab's state by messaging the content script (`getStatus`) and holds the auto-check opt-in. Shared message and state types are in `utils/messages.ts` and `utils/types.ts`.
 

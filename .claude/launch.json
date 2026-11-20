@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "badge-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "--config", ".output/preview/vite.config.mjs"],
+      "port": 5179
+    }
+  ]
+}
