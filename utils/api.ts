@@ -1,11 +1,13 @@
 import type { ApiResult, CaptionKind } from './types';
 
 export const API_URL: string = import.meta.env.WXT_API_URL ?? 'http://localhost:8787';
-const TIMEOUT_MS = 30_000;
+// The first check after the hosted detector has been idle waits for it to start and load the model.
+const TIMEOUT_MS = 120_000;
 
 export type ApiResponse =
   | { status: 'ok'; result: ApiResult }
   | { status: 'quota' }
+  | { status: 'paused' }
   | { status: 'error'; message: string };
 
 export interface ApiRequest {
@@ -25,7 +27,9 @@ export async function requestAnalysis(request: ApiRequest): Promise<ApiResponse>
       body: JSON.stringify(request),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (response.status === 429 || response.status === 503) return { status: 'quota' };
+    // 429 = a daily limit was hit; 503 = checks are switched off server-side (KILL_SWITCH).
+    if (response.status === 429) return { status: 'quota' };
+    if (response.status === 503) return { status: 'paused' };
     if (!response.ok) {
       const detail = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
       return { status: 'error', message: `Server returned ${response.status}${detail ? ` (${detail})` : ''}` };

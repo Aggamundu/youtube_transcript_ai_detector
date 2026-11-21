@@ -14,7 +14,7 @@ const reply = (score: number, chunks: unknown[] = []) => ({
 describe('detector reply mapping', () => {
   it('bands the video score at the calibrated cut-offs', () => {
     expect(detectorToResult(reply(0.0003), 700)?.band).toBe('few');
-    expect(detectorToResult(reply(0.2), 700)?.band).toBe('some');
+    expect(detectorToResult(reply(0.49), 700)?.band).toBe('few');
     expect(detectorToResult(reply(0.5), 700)?.band).toBe('many');
     expect(detectorToResult(reply(0.5), 700)?.modelVersion).toBe('detector/round3');
   });
@@ -45,14 +45,14 @@ describe('detector reply mapping', () => {
   it('is only confident far from the cut-offs', () => {
     expect(probabilityConfidence(0.001)).toBe('high');
     expect(probabilityConfidence(0.05)).toBe('medium');
-    expect(probabilityConfidence(0.3)).toBe('low');
+    expect(probabilityConfidence(0.3)).toBe('medium');
     expect(probabilityConfidence(0.7)).toBe('medium');
     expect(probabilityConfidence(0.99)).toBe('high');
   });
 
   it('sections use the same cut-offs as the server', () => {
-    expect(probabilityToBand(0.09)).toBe('few');
-    expect(probabilityToBand(0.1)).toBe('some');
+    expect(probabilityToBand(0.1)).toBe('few');
+    expect(probabilityToBand(0.49)).toBe('few');
     expect(probabilityToBand(0.5)).toBe('many');
   });
 });

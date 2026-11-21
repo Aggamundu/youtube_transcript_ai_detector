@@ -4,7 +4,7 @@ import { getCachedVerdict, MAX_ENTRIES, setCachedVerdict, VERDICT_TTL_MS } from 
 import type { Verdict } from '../utils/types';
 
 const verdict: Verdict = {
-  band: 'some',
+  band: 'few',
   confidence: 'low',
   signals: [],
   captionKind: 'manual',
@@ -22,6 +22,11 @@ describe('verdict cache', () => {
     await setCachedVerdict('aaaaaaaaaaa', verdict, 1000);
     expect(await getCachedVerdict('aaaaaaaaaaa', 2000)).toEqual(verdict);
     expect(await getCachedVerdict('aaaaaaaaaaa', 1000 + VERDICT_TTL_MS + 1)).toBeNull();
+  });
+
+  it('ignores verdicts saved under an older cache version', async () => {
+    await fakeBrowser.storage.local.set({ 'verdict:aaaaaaaaaaa': { verdict, expiresAt: Date.now() + 1e9 } });
+    expect(await getCachedVerdict('aaaaaaaaaaa')).toBeNull();
   });
 
   it('evicts the oldest entries past the cap', async () => {

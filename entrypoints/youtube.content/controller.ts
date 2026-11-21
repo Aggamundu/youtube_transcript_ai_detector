@@ -127,6 +127,7 @@ export class AnalysisController {
       if (this.disposed) return;
       if (response.status === 'ok') return this.setState({ phase: 'result', verdict: response.verdict });
       if (response.status === 'quota') return this.setState({ phase: 'quota' });
+      if (response.status === 'paused') return this.setState({ phase: 'paused' });
       if (response.status === 'error') return this.setState({ phase: 'error', message: response.message });
       await new Promise((resolve) => setTimeout(resolve, PENDING_RETRY_MS));
     }

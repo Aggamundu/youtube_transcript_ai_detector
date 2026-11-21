@@ -4,5 +4,5 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx"
   },
-  "exclude": ["server/src/index.ts", "server/src/limits.ts"]
+  "exclude": ["server/src/index.ts", "server/src/limits.ts", "server/src/detector.ts", "server/worker-configuration.d.ts"]
 }

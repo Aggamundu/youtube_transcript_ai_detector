@@ -10,6 +10,7 @@ export type BackgroundResponse =
   | { status: 'miss' }
   | { status: 'pending' }
   | { status: 'quota' }
+  | { status: 'paused' }
   | { status: 'error'; message: string };
 
 /** Message the popup sends to the content script of the active tab. */

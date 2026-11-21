@@ -9,8 +9,6 @@ export function bandLabel(band: Band): string {
   switch (band) {
     case 'few':
       return 'Likely human-written';
-    case 'some':
-      return 'Unclear, possibly AI-assisted';
     case 'many':
       return 'Likely AI-written';
     case 'insufficient':
@@ -20,7 +18,7 @@ export function bandLabel(band: Band): string {
 
 /** Short label for one section's band, used in the breakdown. */
 export function sectionLabel(band: Exclude<Band, 'insufficient'>): string {
-  return band === 'many' ? 'Likely AI' : band === 'some' ? 'Unclear' : 'Likely human';
+  return band === 'many' ? 'Likely AI' : 'Likely human';
 }
 
 export interface BandShare {
@@ -33,7 +31,7 @@ export interface BandShare {
 /** Totals sections and share of the transcript per band, from most to least AI-like. */
 export function bandBreakdown(chunks: ChunkScore[]): BandShare[] {
   const totalWords = chunks.reduce((sum, c) => sum + (c.end - c.start), 0) || 1;
-  return (['many', 'some', 'few'] as const).map((band) => {
+  return (['many', 'few'] as const).map((band) => {
     const inBand = chunks.filter((c) => c.band === band);
     return {
       band,
@@ -72,6 +70,24 @@ export function chunkSummary(chunks: ChunkScore[]): string {
   return `${high} of ${chunks.length} section${chunks.length === 1 ? '' : 's'} high`;
 }
 
+// Shown above the section breakdown: one ~350-word section is noisier than the average of all of them, and only the
+// overall verdict's false-flag rate was measured (ai-text-detector, 30k human set).
+export const SECTION_NOTE =
+  "The overall verdict combines every section and is more reliable than any single section's score.";
+
+export const PAUSED_MESSAGE = 'Checks are paused right now. Try again later.';
+
+/** Formats when the daily limits reset (midnight UTC, see server/src/limits.ts) as a local time like "5:00 PM". */
+export function quotaResetTime(now = new Date()): string {
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  return reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** Explains that the daily check limit was reached and when it resets. */
+export function quotaMessage(now = new Date()): string {
+  return `Daily check limit reached. It resets at ${quotaResetTime(now)}.`;
+}
+
 /** One-line summary of a badge state, used by the popup. */
 export function describeState(state: BadgeState): string {
   switch (state.phase) {
@@ -90,7 +106,9 @@ export function describeState(state: BadgeState): string {
     case 'unavailable':
       return failureReason(state.reason);
     case 'quota':
-      return 'Check limit reached for now. Try again later.';
+      return quotaMessage();
+    case 'paused':
+      return PAUSED_MESSAGE;
     case 'error':
       return `Something went wrong: ${state.message}`;
   }

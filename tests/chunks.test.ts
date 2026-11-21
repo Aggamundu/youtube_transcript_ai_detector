@@ -129,8 +129,7 @@ describe('verdict breakdown', () => {
     ]);
     expect(bandBreakdown(scores)).toEqual([
       { band: 'many', sections: 1, share: 0.5 },
-      { band: 'some', sections: 1, share: 0.25 },
-      { band: 'few', sections: 1, share: 0.25 },
+      { band: 'few', sections: 2, share: 0.5 },
     ]);
     expect(bandLabel('many')).toBe('Likely AI-written');
   });

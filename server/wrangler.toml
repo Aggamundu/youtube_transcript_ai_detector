@@ -11,13 +11,34 @@ id = "REPLACE_WITH_LIMITS_NAMESPACE_ID"
 binding = "CACHE"
 id = "REPLACE_WITH_CACHE_NAMESPACE_ID"
 
-[vars]
-DAILY_SPEND_CAP_USD = "5"
-# Trained classifier (ai-text-detector, scripts/serve.py). When DETECTOR_URL is set it replaces the Haiku call.
-# Must be an HTTPS origin the Worker can reach in production. Bump DETECTOR_VERSION whenever the model or
-# threshold changes so old cached verdicts are not reused.
-# DETECTOR_URL = "https://detector.example.com"
-# DETECTOR_VERSION = "round3-t0.5"
+# The trained classifier (ai-text-detector scripts/serve.py) runs in a Cloudflare Container that only this
+# Worker can reach. `wrangler deploy` builds ../../ai-text-detector/Dockerfile (Docker must be running) and
+# pushes it. Needs the Workers Paid plan. Container size is set in src/detector.ts (INSTANCE).
+[[containers]]
+name = "detector"
+class_name = "DetectorContainer"
+scheduling_policy = "durable_object"
 
-# Secrets: `wrangler secret put DETECTOR_API_KEY` (must match the classifier's DETECTOR_API_KEY), or
-# `wrangler secret put ANTHROPIC_API_KEY` for the Haiku fallback. Set KILL_SWITCH=on to stop all analysis.
+[containers.images.base]
+dockerfile = "../../ai-text-detector/Dockerfile"
+build_context = "../../ai-text-detector"
+
+[[durable_objects.bindings]]
+name = "DETECTOR"
+class_name = "DetectorContainer"
+
+[exports.DetectorContainer]
+type = "durable-object"
+storage = "sqlite"
+container = "detector"
+
+[vars]
+# Bump DETECTOR_VERSION whenever the model or threshold changes so old cached verdicts are not reused.
+DETECTOR_VERSION = "round3-t0.5"
+# DETECTOR_URL overrides the container with an HTTP origin (local dev: http://127.0.0.1:8000 in .dev.vars).
+# Secret, only with DETECTOR_URL: `wrangler secret put DETECTOR_API_KEY` (must match the server's DETECTOR_API_KEY).
+# Set KILL_SWITCH=on to stop all analysis.
+
+[dev]
+# Local dev uses DETECTOR_URL (scripts/serve.py on this machine) instead of building the container.
+enable_containers = false

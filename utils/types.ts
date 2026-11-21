@@ -1,5 +1,5 @@
 export type CaptionKind = 'manual' | 'asr' | 'unknown';
-export type Band = 'few' | 'some' | 'many' | 'insufficient';
+export type Band = 'few' | 'many' | 'insufficient';
 export type Confidence = 'low' | 'medium' | 'high';
 export type TranscriptFailure = 'none' | 'gated' | 'pending' | 'login' | 'wrong-video';
 
@@ -79,4 +79,5 @@ export type BadgeState =
   | { phase: 'result'; verdict: Verdict }
   | { phase: 'unavailable'; reason: TranscriptFailure }
   | { phase: 'error'; message: string }
-  | { phase: 'quota' };
+  | { phase: 'quota' }
+  | { phase: 'paused' };

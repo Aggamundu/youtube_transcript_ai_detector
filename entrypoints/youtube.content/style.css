@@ -251,23 +251,19 @@
   gap: 2px;
   margin-bottom: 12px;
   padding: 12px 14px;
-  border-left: 4px solid var(--ais-muted);
   border-radius: 10px;
   background: var(--ais-surface);
 }
 
 .ais-verdict.ais-band-few {
-  border-color: var(--ais-few);
   background: var(--ais-few-bg);
 }
 
 .ais-verdict.ais-band-some {
-  border-color: var(--ais-some);
   background: var(--ais-some-bg);
 }
 
 .ais-verdict.ais-band-many {
-  border-color: var(--ais-many);
   background: var(--ais-many-bg);
 }
 
@@ -315,6 +311,85 @@
 .ais-signals span {
   color: var(--ais-muted);
   font-size: 13px;
+}
+
+/* Inline card at the top of YouTube's sidebar, next to the video. */
+.ais-inline {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.ais-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ais-border);
+  border-radius: 12px;
+  background: var(--ais-bg);
+  color: var(--ais-fg);
+}
+
+.ais-card .ais-header {
+  padding: 10px 8px 10px 14px;
+}
+
+.ais-card.ais-collapsed .ais-header {
+  border-bottom: 0;
+}
+
+/* Long breakdowns scroll inside the card so the recommendations below stay reachable. */
+.ais-card .ais-body {
+  max-height: min(560px, calc(100vh - 160px));
+}
+
+.ais-card .ais-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ais-chevron svg {
+  display: block;
+  margin: auto;
+  transition: transform 150ms ease;
+}
+
+.ais-chevron[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+/* Result summary in the header, readable while the card is collapsed. */
+.ais-pill {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ais-surface);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ais-pill.ais-band-few {
+  background: var(--ais-few-bg);
+  color: var(--ais-few);
+}
+
+.ais-pill.ais-band-some {
+  background: var(--ais-some-bg);
+  color: var(--ais-some);
+}
+
+.ais-pill.ais-band-many {
+  background: var(--ais-many-bg);
+  color: var(--ais-many);
+}
+
+.ais-spinner.ais-spinner-sm {
+  width: 14px;
+  height: 14px;
+  color: var(--ais-accent);
 }
 
 /* Wider card when there is a section breakdown to show. */
@@ -433,6 +508,12 @@
 }
 
 /* Heat strip: the transcript from start to end, one segment per section. */
+.ais-section-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 .ais-strip {
   display: flex;
   gap: 2px;

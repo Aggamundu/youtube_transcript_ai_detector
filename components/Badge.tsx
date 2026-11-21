@@ -9,6 +9,9 @@ import {
   DISCLAIMER,
   failureReason,
   insufficientReason,
+  PAUSED_MESSAGE,
+  quotaMessage,
+  SECTION_NOTE,
   sectionLabel,
 } from '@/utils/labels';
 import { seekVideo } from '@/utils/player';
@@ -18,6 +21,8 @@ interface BadgeProps {
   controller: AnalysisController;
   /** Jumps the video to a time in seconds; defaults to seeking YouTube's player. */
   onSeek?: (seconds: number) => void;
+  /** "inline" renders a card in the page's sidebar; "floating" renders the edge launcher and its panel. */
+  variant?: 'inline' | 'floating';
 }
 
 /** Calls back whenever YouTube toggles the `dark` attribute it puts on <html>. */
@@ -54,7 +59,6 @@ function ScoreMeter({ probability, band }: { probability: number; band: string }
       aria-label="AI-style score"
     >
       <span className={`ais-meter-fill ais-fill-${band}`} style={{ width: `${probability * 100}%` }} />
-      <span className="ais-meter-tick" style={{ left: `${CHUNK_BANDS.some * 100}%` }} />
       <span className="ais-meter-tick" style={{ left: `${CHUNK_BANDS.many * 100}%` }} />
     </div>
   );
@@ -175,6 +179,7 @@ function ChunkBreakdown({ chunks, onSeek }: { chunks: ChunkScore[]; onSeek: (sec
             </button>
           </div>
         </div>
+        {chunks.length > 1 && <p className="ais-muted ais-section-note">{SECTION_NOTE}</p>}
         <ChunkStrip chunks={chunks} onPick={pick} />
         <div className="ais-strip-legend">
           <span>{chunks[0]?.startTime !== undefined ? formatTime(chunks[0].startTime) : 'Start'}</span>
@@ -329,7 +334,16 @@ function PanelBody({
         </>
       );
     case 'quota':
-      return <p>Check limit reached. Try again later.</p>;
+      return <p>{quotaMessage()}</p>;
+    case 'paused':
+      return (
+        <>
+          <p>{PAUSED_MESSAGE}</p>
+          <button className="ais-secondary" onClick={() => void controller.run()}>
+            Try again
+          </button>
+        </>
+      );
     case 'error':
       return (
         <>
@@ -342,10 +356,94 @@ function PanelBody({
   }
 }
 
-/** Floating launcher pinned to the top-right edge that opens a panel and checks the current video. */
-export default function Badge({ controller, onSeek = seekVideo }: BadgeProps) {
+// Remembered across videos and remounts for this tab, so collapsing the card sticks while browsing.
+let inlineCollapsed = false;
+
+/** Short status shown in the inline card's header, so the result is visible even when collapsed. */
+function HeaderStatus({ state }: { state: BadgeState }) {
+  if (state.phase === 'loading') return <span className="ais-spinner ais-spinner-sm" aria-label="Checking" />;
+  if (state.phase !== 'result') return null;
+  const { band, probability } = state.verdict;
+  return (
+    <span className={`ais-pill ais-band-${band}`} title={bandLabel(band)}>
+      {band === 'insufficient' ? bandLabel(band) : sectionLabel(band)}
+      {probability !== undefined && band !== 'insufficient' ? ` · ${formatPercent(probability)}` : ''}
+    </span>
+  );
+}
+
+/** Card embedded in YouTube's sidebar next to the video, always showing the current check; it can be collapsed. */
+function InlineCard({
+  state,
+  controller,
+  onSeek,
+}: {
+  state: BadgeState;
+  controller: AnalysisController;
+  onSeek: (seconds: number) => void;
+}) {
+  const [collapsed, setCollapsed] = useState(inlineCollapsed);
+
+  /** Collapses or expands the card and remembers the choice for the next video. */
+  const toggle = () => {
+    inlineCollapsed = !collapsed;
+    setCollapsed(inlineCollapsed);
+  };
+
+  return (
+    <section className={`ais-card${collapsed ? ' ais-collapsed' : ''}`} aria-label="AI Script Check">
+      <header className="ais-header">
+        <span className="ais-logo">
+          <SparkleIcon size={16} />
+        </span>
+        <span className="ais-title">AI Script Check</span>
+        <HeaderStatus state={state} />
+        <button
+          className="ais-close ais-chevron"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? 'Show details' : 'Hide details'}
+          onClick={toggle}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </button>
+      </header>
+      {!collapsed && (
+        <div className="ais-body">
+          <PanelBody state={state} controller={controller} onSeek={onSeek} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Shows the check for the current video: inline in the page's sidebar, or as a floating launcher where there is none. */
+export default function Badge({ controller, onSeek = seekVideo, variant = 'floating' }: BadgeProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const dark = useSyncExternalStore(subscribeTheme, isYouTubeDark);
+  if (variant === 'inline') {
+    return (
+      <div className={`ais-root ais-inline${dark ? ' ais-dark' : ''}`}>
+        <InlineCard state={state} controller={controller} onSeek={onSeek} />
+      </div>
+    );
+  }
+  return <FloatingBadge state={state} controller={controller} onSeek={onSeek} dark={dark} />;
+}
+
+/** Floating launcher pinned to the top-right edge that opens a panel; used on Shorts, which have no sidebar. */
+function FloatingBadge({
+  state,
+  controller,
+  onSeek,
+  dark,
+}: {
+  state: BadgeState;
+  controller: AnalysisController;
+  onSeek: (seconds: number) => void;
+  dark: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {

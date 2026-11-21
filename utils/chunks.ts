@@ -1,16 +1,14 @@
 import type { ApiChunk, Band, ChunkScore } from './types';
 
-// Cut-offs on the classifier probability; keep in sync with PROBABILITY_BANDS in server/src/analysis.ts.
-// `many` is the detector's calibrated threshold, `some` the start of the "unclear" zone.
-export const CHUNK_BANDS = { some: 0.1, many: 0.5 };
+// Cut-off on the classifier probability; keep in sync with PROBABILITY_BANDS in server/src/analysis.ts.
+// `many` is the detector's calibrated threshold; there is deliberately no "unclear" band.
+export const CHUNK_BANDS = { many: 0.5 };
 export const MAX_CHUNKS = 200;
 export const EXCERPT_WORDS = 60;
 
 /** Maps a classifier probability to a band using the placeholder cut-offs. */
 export function probabilityToBand(probability: number): Exclude<Band, 'insufficient'> {
-  if (probability >= CHUNK_BANDS.many) return 'many';
-  if (probability >= CHUNK_BANDS.some) return 'some';
-  return 'few';
+  return probability >= CHUNK_BANDS.many ? 'many' : 'few';
 }
 
 /** Returns the probability if it is a finite number in 0-1, else undefined. */
