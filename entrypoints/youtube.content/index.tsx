@@ -1,6 +1,7 @@
 import { createRoot, type Root } from 'react-dom/client';
 import Badge from '@/components/Badge';
-import type { StatusRequest, StatusResponse } from '@/utils/messages';
+import { cardHeightToPlayer } from '@/utils/layout';
+import { getSettings, watchEnabled } from '@/utils/settings';
 import { getVideoIdFromUrl, isShortsUrl } from '@/utils/video-id';
 import { AnalysisController } from './controller';
 import './style.css';
@@ -10,6 +11,8 @@ const SHORTS_DWELL_MS = 3_000;
 const PLACEMENT_CHECK_MS = 1_000;
 // YouTube's right-hand column on watch pages (recommendations); unverified against live YouTube.
 const SIDEBAR_SELECTOR = 'ytd-watch-flexy #secondary-inner, ytd-watch-flexy #secondary';
+// The video player on watch pages, whose bottom edge the card lines up with; unverified against live YouTube.
+const PLAYER_SELECTOR = 'ytd-watch-flexy #movie_player, ytd-watch-flexy #player';
 
 /** Returns the sidebar the inline card goes into, or null on pages without one (Shorts, home, search). */
 function findSidebar(): Element | null {
@@ -77,6 +80,18 @@ export default defineContentScript({
       return true;
     };
 
+    /** Sizes the sidebar card so its bottom meets the bottom of the video player, or falls back to the CSS default. */
+    const fitCardToPlayer = () => {
+      if (!inlineRoot || !inline.shadowHost.isConnected) return;
+      const host = inline.shadowHost as HTMLElement;
+      const player = document.querySelector(PLAYER_SELECTOR);
+      const height = player
+        ? cardHeightToPlayer(player.getBoundingClientRect().bottom, host.getBoundingClientRect().top)
+        : null;
+      if (height === null) host.style.removeProperty('--ais-card-max');
+      else host.style.setProperty('--ais-card-max', `${height}px`);
+    };
+
     /**
      * Renders the current video's check: in the sidebar card on watch pages (nothing until YouTube has built the
      * sidebar, so no floating panel flashes on load), and in the floating launcher only on Shorts.
@@ -88,12 +103,17 @@ export default defineContentScript({
         current ? <Badge key={current.videoId} controller={current.controller} variant={variant} /> : null;
       inlineRoot?.render(useInline ? badge('inline') : null);
       floatingRoot?.render(useFloating ? badge('floating') : null);
+      if (useInline) fitCardToPlayer();
     };
+
+    // Master switch from the toolbar popup; while off, no video is checked and nothing is shown.
+    let enabled = (await getSettings()).enabled;
 
     /** Swaps in a controller for the video in the URL, disposing the previous one when the video changed. */
     const sync = () => {
-      const videoId = getVideoIdFromUrl(location.href);
+      const videoId = enabled ? getVideoIdFromUrl(location.href) : null;
       if (current && current.videoId === videoId) return;
+      if (!current && !videoId) return render();
       current?.controller.dispose();
       current = videoId ? { videoId, controller: new AnalysisController(videoId) } : null;
       render();
@@ -101,6 +121,12 @@ export default defineContentScript({
     };
 
     sync();
+    // Turning the extension off removes the card and stops checks at once; turning it on checks the current video.
+    const stopWatching = watchEnabled((next) => {
+      enabled = next;
+      sync();
+    });
+    ctx.onInvalidated(stopWatching);
     ctx.addEventListener(window, 'wxt:locationchange', sync);
     ctx.addEventListener(document, 'yt-navigate-finish', () => {
       sync();
@@ -112,17 +138,9 @@ export default defineContentScript({
       const isInline = inlinePlaced();
       if (current && (isInline !== wasInline || (!isInline && findSidebar()))) render();
       wasInline = inlinePlaced();
+      // Also catches player size changes the resize event misses, such as theater mode or a late layout.
+      if (wasInline) fitCardToPlayer();
     }, PLACEMENT_CHECK_MS);
-
-    // Lets the popup read the check state of this tab.
-    browser.runtime.onMessage.addListener((message: StatusRequest, _sender, sendResponse) => {
-      if (message?.type !== 'getStatus') return false;
-      const response: StatusResponse = {
-        videoId: current?.videoId ?? null,
-        state: current?.controller.getState() ?? { phase: 'idle' },
-      };
-      sendResponse(response);
-      return false;
-    });
+    ctx.addEventListener(window, 'resize', fitCardToPlayer);
   },
 });

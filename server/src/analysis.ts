@@ -1,7 +1,6 @@
 // Pure helpers for the Worker: turning the trained classifier's reply into a result, mock results, and cache hashing.
 
-export type Band = 'few' | 'many';
-export type Confidence = 'low' | 'medium' | 'high';
+export type Band = 'few' | 'some' | 'many';
 
 export interface Signal {
   quote: string;
@@ -10,7 +9,6 @@ export interface Signal {
 
 export interface AnalysisResult {
   band: Band;
-  confidence: Confidence;
   signals: Signal[];
   modelVersion: string;
   /** Whole-transcript probability (0-1); set once the trained classifier serves results. */
@@ -20,15 +18,27 @@ export interface AnalysisResult {
 }
 
 // Cut-off on the classifier probability; keep in sync with CHUNK_BANDS in utils/chunks.ts.
-// `many` is the detector's calibrated threshold (ai-text-detector runs/round3: ~0.01% of human videos flagged,
-// ~90% of AI caught). There is deliberately no "unclear" band: only the calibrated threshold is backed by data.
+// `many` is the detector's threshold (ai-text-detector runs/round4: 0 of 10,555 multi-section final-test human
+// videos flagged, ~95% of AI from models it never saw caught). There is deliberately no "unclear" band in between: only this threshold is backed by data.
+// The one softer band, "some", is for short videos above it (see MIN_SECTIONS_FOR_MANY).
 export const PROBABILITY_BANDS = { many: 0.5 };
 // The classifier was trained on ~350-word chunks (see ai-text-detector/scripts/chunk_transcripts.py).
 export const CHUNK_WORDS = 350;
 
-/** Maps a classifier probability to a band. */
-export function probabilityToBand(probability: number): Band {
+// A "Likely AI" verdict needs at least this many ~350-word sections. On the 26,670-video human test set
+// (ai-text-detector, round 4), every video scoring >= 0.5 had a single section; videos with 2+ sections had none.
+// A one-section video above the cut-off gets the softer "some" band instead.
+export const MIN_SECTIONS_FOR_MANY = 2;
+
+/** Maps a classifier probability to a band (used per section). */
+export function probabilityToBand(probability: number): Exclude<Band, 'some'> {
   return probability >= PROBABILITY_BANDS.many ? 'many' : 'few';
+}
+
+/** Band for a whole video: like probabilityToBand, but softened to "some" when there is too little speech. */
+export function videoBand(probability: number, sections: number): Band {
+  const band = probabilityToBand(probability);
+  return band === 'many' && sections < MIN_SECTIONS_FOR_MANY ? 'some' : band;
 }
 
 /** Splits a word count into ~CHUNK_WORDS ranges, folding a short tail into the previous chunk. */
@@ -41,11 +51,6 @@ export function chunkWordRanges(wordCount: number, size = CHUNK_WORDS): { start:
     ranges[ranges.length - 1]!.end = wordCount;
   }
   return ranges;
-}
-
-/** Picks a confidence from how far the probability sits from the threshold. */
-export function probabilityConfidence(probability: number): Confidence {
-  return probability >= 0.9 || probability < 0.01 ? 'high' : 'medium';
 }
 
 /** Converts an untrusted ai-text-detector POST /score reply into a result; returns null if unusable or too short. */
@@ -62,9 +67,9 @@ export function detectorToResult(raw: any, wordCount: number): AnalysisResult | 
     chunks.push({ start, end, probability: score });
   }
   const model = typeof raw.model === 'string' ? raw.model.slice(0, 40) : 'unknown';
+  const sections = chunks.length || chunkWordRanges(wordCount).length;
   return {
-    band: probabilityToBand(probability),
-    confidence: probabilityConfidence(probability),
+    band: videoBand(probability, sections),
     signals: [],
     modelVersion: `detector/${model}`,
     probability,
@@ -87,8 +92,7 @@ export function mockChunkedResult(text: string): AnalysisResult {
   }));
   const probability = chunks.reduce((sum, c) => sum + c.probability, 0) / Math.max(chunks.length, 1);
   return {
-    band: probabilityToBand(probability),
-    confidence: 'low',
+    band: videoBand(probability, chunks.length),
     signals: [{ quote: words.slice(0, 8).join(' '), reason: 'Mock result: no model was called' }],
     modelVersion: 'mock',
     probability: Math.round(probability * 100) / 100,

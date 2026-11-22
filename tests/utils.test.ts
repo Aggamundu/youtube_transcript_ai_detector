@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseJson3, pickCaptionTrack, toJson3Url } from '../utils/captions';
-import {
-  capConfidence,
-  cleanTranscript,
-  gateTranscript,
-  LOW_CONFIDENCE_MAX_WORDS,
-  MIN_WORDS,
-} from '../utils/transcript-gate';
+import { cleanTranscript, gateTranscript, MIN_WORDS } from '../utils/transcript-gate';
 import { getVideoIdFromUrl } from '../utils/video-id';
 
 const words = (n: number) => Array(n).fill('word').join(' ');
@@ -30,16 +24,12 @@ describe('transcript gate', () => {
   });
 
   it('rejects other languages and short transcripts', () => {
-    expect(gateTranscript(words(500), 'es', 'manual')).toMatchObject({ ok: false, reason: 'language' });
-    expect(gateTranscript(words(MIN_WORDS - 1), 'en', 'manual')).toMatchObject({ ok: false, reason: 'too-short' });
+    expect(gateTranscript(words(500), 'es')).toMatchObject({ ok: false, reason: 'language' });
+    expect(gateTranscript(words(MIN_WORDS - 1), 'en')).toMatchObject({ ok: false, reason: 'too-short' });
   });
 
-  it('caps confidence by length and caption kind', () => {
-    expect(gateTranscript(words(LOW_CONFIDENCE_MAX_WORDS - 1), 'en', 'manual')).toMatchObject({ confidenceCap: 'low' });
-    expect(gateTranscript(words(1000), 'en-US', 'asr')).toMatchObject({ confidenceCap: 'medium' });
-    expect(gateTranscript(words(1000), 'en', 'manual')).toMatchObject({ confidenceCap: 'high' });
-    expect(capConfidence('high', 'medium')).toBe('medium');
-    expect(capConfidence('low', 'high')).toBe('low');
+  it('accepts English transcripts at the word minimum', () => {
+    expect(gateTranscript(words(MIN_WORDS), 'en-US')).toEqual({ ok: true, wordCount: MIN_WORDS });
   });
 });
 

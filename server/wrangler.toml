@@ -33,8 +33,8 @@ storage = "sqlite"
 container = "detector"
 
 [vars]
-# Bump DETECTOR_VERSION whenever the model or threshold changes so old cached verdicts are not reused.
-DETECTOR_VERSION = "round3-t0.5"
+# Bump DETECTOR_VERSION whenever the model, threshold or band rules change so old cached verdicts are not reused.
+DETECTOR_VERSION = "round4-t0.5-allsections-shortband"
 # DETECTOR_URL overrides the container with an HTTP origin (local dev: http://127.0.0.1:8000 in .dev.vars).
 # Secret, only with DETECTOR_URL: `wrangler secret put DETECTOR_API_KEY` (must match the server's DETECTOR_API_KEY).
 # Set KILL_SWITCH=on to stop all analysis.

@@ -13,7 +13,8 @@ import {
   sanitizeProbability,
   timeAtWord,
 } from '../utils/chunks';
-import { bandBreakdown, bandLabel, chunkSummary } from '../utils/labels';
+import { bandLabel, chunkSummary, displayBand, isTooShortToBeSure } from '../utils/labels';
+import type { Verdict } from '../utils/types';
 import { cleanTranscript } from '../utils/transcript-gate';
 
 const text = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
@@ -120,18 +121,33 @@ describe('section timestamps', () => {
   });
 });
 
-describe('verdict breakdown', () => {
-  it('totals sections and share of speech per band', () => {
-    const scores = buildChunkScores(text(100), [
-      { start: 0, end: 50, probability: 0.9 },
-      { start: 50, end: 75, probability: 0.3 },
-      { start: 75, end: 100, probability: 0.01 },
-    ]);
-    expect(bandBreakdown(scores)).toEqual([
-      { band: 'many', sections: 1, share: 0.5 },
-      { band: 'few', sections: 2, share: 0.5 },
-    ]);
+describe('verdict labels', () => {
+  it('labels the two bands', () => {
     expect(bandLabel('many')).toBe('Likely AI-written');
+    expect(bandLabel('few')).toBe('Likely human-written');
+  });
+
+  it('shows any one-section video in amber as too short to be sure', () => {
+    /** Builds a verdict with the given band and number of sections. */
+    const verdict = (band: Verdict['band'], sections: number): Verdict => ({
+      band,
+      signals: [],
+      captionKind: 'asr',
+      wordCount: 350 * Math.max(sections, 1),
+      modelVersion: 'test',
+      analyzedAt: 0,
+      chunks: buildChunkScores(
+        text(350 * sections),
+        Array.from({ length: sections }, (_, i) => ({ start: i * 350, end: (i + 1) * 350, probability: 0.2 })),
+      ),
+    });
+    for (const band of ['few', 'some'] as const) {
+      expect(isTooShortToBeSure(verdict(band, 1))).toBe(true);
+      expect(displayBand(verdict(band, 1))).toBe('some');
+    }
+    expect(isTooShortToBeSure(verdict('few', 2))).toBe(false);
+    expect(displayBand(verdict('many', 3))).toBe('many');
+    expect(isTooShortToBeSure({ ...verdict('insufficient', 0), chunks: undefined })).toBe(false);
   });
 });
 

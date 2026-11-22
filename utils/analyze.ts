@@ -4,7 +4,7 @@ import { getCachedVerdict, setCachedVerdict } from './cache';
 import { buildChunkScores, cueWordStarts, sanitizeChunks, sanitizeCues, sanitizeProbability } from './chunks';
 import type { BackgroundRequest, BackgroundResponse } from './messages';
 import { getSettings } from './settings';
-import { capConfidence, cleanTranscript, gateTranscript, MAX_CHARS } from './transcript-gate';
+import { cleanTranscript, gateTranscript, MAX_CHARS } from './transcript-gate';
 import type { Transcript, Verdict } from './types';
 
 export const INFLIGHT_WINDOW_MS = 35_000;
@@ -14,7 +14,6 @@ const LOCAL_MODEL_VERSION = 'local-gate';
 function insufficientVerdict(transcript: Transcript, reason: 'language' | 'too-short', wordCount: number): Verdict {
   return {
     band: 'insufficient',
-    confidence: 'low',
     signals: [],
     captionKind: transcript.kind,
     wordCount,
@@ -39,7 +38,7 @@ async function analyze(transcript: Transcript): Promise<BackgroundResponse> {
   if (cached) return { status: 'ok', verdict: cached };
 
   const text = cleanTranscript(transcript.text).slice(0, MAX_CHARS);
-  const gate = gateTranscript(text, transcript.lang, transcript.kind);
+  const gate = gateTranscript(text, transcript.lang);
   if (!gate.ok) {
     const verdict = insufficientVerdict(transcript, gate.reason, gate.wordCount);
     await setCachedVerdict(transcript.videoId, verdict);
@@ -63,7 +62,6 @@ async function analyze(transcript: Transcript): Promise<BackgroundResponse> {
     const probability = sanitizeProbability(response.result.probability);
     const verdict: Verdict = {
       band: response.result.band,
-      confidence: capConfidence(response.result.confidence, gate.confidenceCap),
       signals: Array.isArray(response.result.signals) ? response.result.signals : [],
       ...(probability !== undefined && { probability }),
       ...(chunks.length > 0 && { chunks }),

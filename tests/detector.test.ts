@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectorToResult, probabilityConfidence } from '../server/src/analysis';
+import { detectorToResult } from '../server/src/analysis';
 import { probabilityToBand } from '../utils/chunks';
 
 const reply = (score: number, chunks: unknown[] = []) => ({
@@ -40,14 +40,6 @@ describe('detector reply mapping', () => {
     expect(detectorToResult({ verdict: 'too_short', score: null, chunks: [] }, 100)).toBeNull();
     expect(detectorToResult({ score: 'x' }, 700)).toBeNull();
     expect(detectorToResult(null, 700)).toBeNull();
-  });
-
-  it('is only confident far from the cut-offs', () => {
-    expect(probabilityConfidence(0.001)).toBe('high');
-    expect(probabilityConfidence(0.05)).toBe('medium');
-    expect(probabilityConfidence(0.3)).toBe('medium');
-    expect(probabilityConfidence(0.7)).toBe('medium');
-    expect(probabilityConfidence(0.99)).toBe('high');
   });
 
   it('sections use the same cut-offs as the server', () => {

@@ -1,37 +1,131 @@
 :root {
-  font-family: system-ui, Arial, sans-serif;
+  --bg: #ffffff;
+  --fg: #0f0f0f;
+  --muted: #606060;
+  --accent: #4f46e5;
+  --accent-fg: #ffffff;
+  --off-bg: #e5e5e5;
+  --off-fg: #7a7a7a;
+  --ring: rgba(79, 70, 229, 0.25);
+  font-family: Roboto, Arial, sans-serif;
   line-height: 1.4;
   color-scheme: light dark;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #212121;
+    --fg: #f1f1f1;
+    --muted: #aaaaaa;
+    --accent: #6d64f5;
+    --off-bg: #303030;
+    --off-fg: #8a8a8a;
+    --ring: rgba(109, 100, 245, 0.35);
+  }
+}
+
 body {
   margin: 0;
-  width: 320px;
+  width: 280px;
+  background: var(--bg);
+  color: var(--fg);
 }
 
 .popup {
-  padding: 16px;
-}
-
-h1 {
-  margin: 0 0 8px;
-  font-size: 1.1rem;
-}
-
-.status {
-  margin: 0 0 12px;
-  font-weight: 600;
-}
-
-.toggle {
+  background: var(--bg);
+  color: var(--fg);
   display: flex;
-  gap: 8px;
+  flex-direction: column;
   align-items: center;
-  margin-bottom: 12px;
+  gap: 18px;
+  padding: 20px 16px 16px;
 }
 
-.note {
-  margin: 0 0 8px;
-  font-size: 0.8rem;
-  opacity: 0.75;
+/* Logo: the sparkle mark on an indigo tile, with the name beside it. */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.logo-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Round power button: grey when off, filled with the accent colour and a soft ring when on. */
+.power {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--off-bg);
+  color: var(--off-fg);
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 80ms ease;
+}
+
+.is-on .power {
+  background: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: 0 0 0 6px var(--ring);
+}
+
+.power:hover {
+  filter: brightness(1.06);
+}
+
+.power:active {
+  transform: scale(0.96);
+}
+
+.power:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 4px;
+}
+
+.power:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.state {
+  min-height: 18px;
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.is-on .state {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .power {
+    transition: none;
+  }
 }

@@ -1,6 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from 'wxt';
+import { APP_NAME } from './utils/brand';
 
 // Backend origin the extension may call; set WXT_API_URL when building for release.
 const apiUrl = process.env.WXT_API_URL ?? 'http://localhost:8787';
@@ -15,7 +16,7 @@ export default defineConfig({
     startUrls: ['https://www.youtube.com/watch?v=q6fgVVmdpgY'],
   },
   manifest: {
-    name: 'AI Script Check for YouTube',
+    name: APP_NAME,
     description: 'Estimates whether a YouTube video or Short has an AI-written script. Not proof of authorship.',
     permissions: ['storage'],
     host_permissions: [`${new URL(apiUrl).origin}/*`],

@@ -1,6 +1,8 @@
 export type CaptionKind = 'manual' | 'asr' | 'unknown';
-export type Band = 'few' | 'many' | 'insufficient';
-export type Confidence = 'low' | 'medium' | 'high';
+/** Video verdicts: few = likely human, many = likely AI, some = AI-like but too short to be sure (one section). */
+export type Band = 'few' | 'some' | 'many' | 'insufficient';
+/** Bands a single section can get; "some" only applies to whole videos. */
+export type SectionBand = 'few' | 'many';
 export type TranscriptFailure = 'none' | 'gated' | 'pending' | 'login' | 'wrong-video';
 
 export interface Signal {
@@ -34,7 +36,6 @@ export interface ApiChunk {
 /** What the backend returns for one transcript. `probability` and `chunks` come from the trained classifier. */
 export interface ApiResult {
   band: Exclude<Band, 'insufficient'>;
-  confidence: Confidence;
   signals: Signal[];
   modelVersion: string;
   /** Whole-transcript probability (0-1), when the backend is the classifier. */
@@ -47,7 +48,7 @@ export interface ChunkScore {
   start: number;
   end: number;
   probability: number;
-  band: Exclude<Band, 'insufficient'>;
+  band: SectionBand;
   /** The start of the chunk's text, cut to keep the local cache small. */
   excerpt: string;
   /** True when the excerpt is shorter than the chunk. */
@@ -60,7 +61,6 @@ export interface ChunkScore {
 /** A finished verdict as shown to the user and kept in the local cache. */
 export interface Verdict {
   band: Band;
-  confidence: Confidence;
   signals: Signal[];
   probability?: number;
   chunks?: ChunkScore[];
@@ -74,7 +74,6 @@ export interface Verdict {
 
 export type BadgeState =
   | { phase: 'idle' }
-  | { phase: 'consent' }
   | { phase: 'loading' }
   | { phase: 'result'; verdict: Verdict }
   | { phase: 'unavailable'; reason: TranscriptFailure }

@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import SparkleIcon from '@/components/SparkleIcon';
 import type { AnalysisController } from '@/entrypoints/youtube.content/controller';
+import { APP_NAME } from '@/utils/brand';
 import { CHUNK_BANDS, formatPercent, formatTime } from '@/utils/chunks';
 import {
-  bandBreakdown,
   bandLabel,
   chunkSummary,
   describeState,
   DISCLAIMER,
+  displayBand,
   failureReason,
   insufficientReason,
+  isTooShortToBeSure,
   PAUSED_MESSAGE,
   quotaMessage,
   SECTION_NOTE,
   sectionLabel,
+  TOO_SHORT_NOTE,
 } from '@/utils/labels';
 import { seekVideo } from '@/utils/player';
 import type { BadgeState, ChunkScore, Verdict } from '@/utils/types';
@@ -37,16 +41,6 @@ function isYouTubeDark(): boolean {
   return document.documentElement.hasAttribute('dark');
 }
 
-/** Four-point sparkle used as the launcher and panel icon. */
-function SparkleIcon({ size = 20 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M10 2l2.1 6.4L18.5 10.5l-6.4 2.1L10 19l-2.1-6.4L1.5 10.5l6.4-2.1z" fill="currentColor" />
-      <path d="M19 13l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor" opacity="0.75" />
-    </svg>
-  );
-}
-
 /** Horizontal meter for a probability, with tick marks at the band cut-offs. */
 function ScoreMeter({ probability, band }: { probability: number; band: string }) {
   return (
@@ -64,37 +58,12 @@ function ScoreMeter({ probability, band }: { probability: number; band: string }
   );
 }
 
-/** Stacked bar and legend showing how much of the transcript falls in each verdict band. */
-function VerdictBreakdown({ chunks }: { chunks: ChunkScore[] }) {
-  const shares = bandBreakdown(chunks);
-  return (
-    <div className="ais-vb">
-      <div className="ais-vb-bar" aria-hidden="true">
-        {shares.map(
-          (s) => s.share > 0 && <span key={s.band} className={`ais-fill-${s.band}`} style={{ flexGrow: s.share }} />,
-        )}
-      </div>
-      <ul className="ais-vb-legend">
-        {shares.map((s) => (
-          <li key={s.band}>
-            <span className={`ais-vb-dot ais-fill-${s.band}`} />
-            <span className="ais-vb-name">{sectionLabel(s.band)}</span>
-            <span className="ais-vb-count">
-              {s.sections} {s.sections === 1 ? 'section' : 'sections'} · {formatPercent(s.share)} of speech
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** Verdict card at the top: likely AI or not, overall score, confidence, and the per-band breakdown. */
+/** Verdict card at the top: likely AI or not, overall score, and how many sections scored high (or "too short"). */
 function OverallSummary({ verdict }: { verdict: Verdict }) {
   const { band, probability, chunks } = verdict;
+  const tone = displayBand(verdict);
   return (
-    <div className={`ais-verdict ais-band-${band}`}>
-      <span className="ais-kicker">Verdict</span>
+    <div className={`ais-verdict ais-band-${tone}`}>
       <div className="ais-verdict-row">
         <span className="ais-verdict-label">{bandLabel(band)}</span>
         {probability !== undefined && band !== 'insufficient' && (
@@ -103,13 +72,14 @@ function OverallSummary({ verdict }: { verdict: Verdict }) {
           </span>
         )}
       </div>
-      {probability !== undefined && band !== 'insufficient' && <ScoreMeter probability={probability} band={band} />}
-      {band !== 'insufficient' && (
-        <span className="ais-confidence">
-          {verdict.confidence} confidence{chunks && chunks.length > 0 ? ` · ${chunkSummary(chunks)}` : ''}
-        </span>
+      {probability !== undefined && band !== 'insufficient' && <ScoreMeter probability={probability} band={tone} />}
+      {isTooShortToBeSure(verdict) ? (
+        <span className="ais-confidence ais-too-short">{TOO_SHORT_NOTE}</span>
+      ) : (
+        band !== 'insufficient' &&
+        chunks &&
+        chunks.length > 0 && <span className="ais-confidence">{chunkSummary(chunks)}</span>
       )}
-      {band !== 'insufficient' && chunks && chunks.length > 0 && <VerdictBreakdown chunks={chunks} />}
     </div>
   );
 }
@@ -122,7 +92,7 @@ function timeRange(chunk: ChunkScore): string {
     : formatTime(chunk.startTime);
 }
 
-/** One strip segment per section, sized by its word count and coloured by its score; clicking jumps to that section. */
+/** One strip segment per section, sized by its word count and coloured by its band; clicking jumps to that section. */
 function ChunkStrip({ chunks, onPick }: { chunks: ChunkScore[]; onPick: (index: number) => void }) {
   const total = chunks.reduce((sum, c) => sum + (c.end - c.start), 0) || 1;
   return (
@@ -132,7 +102,7 @@ function ChunkStrip({ chunks, onPick }: { chunks: ChunkScore[]; onPick: (index: 
           key={chunk.start}
           role="listitem"
           className={`ais-strip-seg ais-fill-${chunk.band}`}
-          style={{ flexGrow: (chunk.end - chunk.start) / total, opacity: 0.35 + chunk.probability * 0.65 }}
+          style={{ flexGrow: (chunk.end - chunk.start) / total }}
           title={`Section ${i + 1}${chunk.startTime !== undefined ? ` (${timeRange(chunk)})` : ''}: ${formatPercent(
             chunk.probability,
           )}`}
@@ -179,7 +149,6 @@ function ChunkBreakdown({ chunks, onSeek }: { chunks: ChunkScore[]; onSeek: (sec
             </button>
           </div>
         </div>
-        {chunks.length > 1 && <p className="ais-muted ais-section-note">{SECTION_NOTE}</p>}
         <ChunkStrip chunks={chunks} onPick={pick} />
         <div className="ais-strip-legend">
           <span>{chunks[0]?.startTime !== undefined ? formatTime(chunks[0].startTime) : 'Start'}</span>
@@ -234,7 +203,7 @@ function ChunkBreakdown({ chunks, onSeek }: { chunks: ChunkScore[]; onSeek: (sec
   );
 }
 
-/** Full result view: overall evaluation, then the section breakdown and any quoted signals. */
+/** Full result view: overall evaluation, then the section breakdown and the footer. */
 function ResultView({ verdict, onSeek }: { verdict: Verdict; onSeek: (seconds: number) => void }) {
   if (verdict.band === 'insufficient') {
     return (
@@ -248,35 +217,24 @@ function ResultView({ verdict, onSeek }: { verdict: Verdict; onSeek: (seconds: n
   return (
     <>
       <OverallSummary verdict={verdict} />
-      <p className="ais-muted">{DISCLAIMER}</p>
       {verdict.chunks && verdict.chunks.length > 0 && <ChunkBreakdown chunks={verdict.chunks} onSeek={onSeek} />}
-      {verdict.signals.length > 0 ? (
-        <>
-          <h3 className="ais-subhead">What stood out</h3>
-          <ul className="ais-signals">
-            {verdict.signals.map((signal, i) => (
-              <li key={i}>
-                <q>{signal.quote}</q>
-                <span>{signal.reason}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        !verdict.chunks && <p className="ais-muted">No specific passages stood out.</p>
-      )}
       <ResultMeta verdict={verdict} />
     </>
   );
 }
 
-/** Footer line with the caption type and word count. */
+/** Footer with the caption type and word count, followed by the footnotes on what the scores mean. */
 function ResultMeta({ verdict }: { verdict: Verdict }) {
+  const sections = verdict.chunks?.length ?? 0;
   return (
-    <p className="ais-meta">
-      {verdict.captionKind === 'asr' ? 'Auto-generated captions' : 'Uploaded captions'} · {verdict.wordCount} words
-      {verdict.chunks ? ` · ${verdict.chunks.length} sections` : ''}
-    </p>
+    <footer className="ais-meta">
+      <p>
+        {verdict.captionKind === 'asr' ? 'Auto-generated captions' : 'Uploaded captions'} · {verdict.wordCount} words
+        {verdict.chunks ? ` · ${sections} ${sections === 1 ? 'section' : 'sections'}` : ''}
+      </p>
+      {verdict.band !== 'insufficient' && <p>{DISCLAIMER}</p>}
+      {verdict.band !== 'insufficient' && sections > 1 && <p>{SECTION_NOTE}</p>}
+    </footer>
   );
 }
 
@@ -291,28 +249,8 @@ function PanelBody({
   onSeek: (seconds: number) => void;
 }) {
   switch (state.phase) {
+    // Idle only lasts until the automatic check starts a moment later, so it looks the same as checking.
     case 'idle':
-      return (
-        <>
-          <p>Estimate how many AI-style writing patterns this video's captions contain.</p>
-          <button className="ais-primary" onClick={() => void controller.run()}>
-            Check this video
-          </button>
-        </>
-      );
-    case 'consent':
-      return (
-        <>
-          <p>
-            AI Script Check looks at every video you open. Each check sends the video's ID and caption text to our
-            server. Nothing else is sent, and transcripts are not stored.
-          </p>
-          <p className="ais-muted">You can turn automatic checks off in the extension's popup.</p>
-          <button className="ais-primary" onClick={() => void controller.acceptAndRun()}>
-            Agree and start checking
-          </button>
-        </>
-      );
     case 'loading':
       return (
         <div className="ais-loading">
@@ -361,11 +299,13 @@ let inlineCollapsed = false;
 
 /** Short status shown in the inline card's header, so the result is visible even when collapsed. */
 function HeaderStatus({ state }: { state: BadgeState }) {
-  if (state.phase === 'loading') return <span className="ais-spinner ais-spinner-sm" aria-label="Checking" />;
+  if (state.phase === 'loading' || state.phase === 'idle') {
+    return <span className="ais-spinner ais-spinner-sm" aria-label="Checking" />;
+  }
   if (state.phase !== 'result') return null;
   const { band, probability } = state.verdict;
   return (
-    <span className={`ais-pill ais-band-${band}`} title={bandLabel(band)}>
+    <span className={`ais-pill ais-band-${displayBand(state.verdict)}`} title={bandLabel(band)}>
       {band === 'insufficient' ? bandLabel(band) : sectionLabel(band)}
       {probability !== undefined && band !== 'insufficient' ? ` · ${formatPercent(probability)}` : ''}
     </span>
@@ -391,12 +331,12 @@ function InlineCard({
   };
 
   return (
-    <section className={`ais-card${collapsed ? ' ais-collapsed' : ''}`} aria-label="AI Script Check">
+    <section className={`ais-card${collapsed ? ' ais-collapsed' : ''}`} aria-label={APP_NAME}>
       <header className="ais-header">
         <span className="ais-logo">
           <SparkleIcon size={16} />
         </span>
-        <span className="ais-title">AI Script Check</span>
+        <span className="ais-title">{APP_NAME}</span>
         <HeaderStatus state={state} />
         <button
           className="ais-close ais-chevron"
@@ -462,24 +402,19 @@ function FloatingBadge({
     if (state.phase === 'idle') void controller.run();
   };
 
-  const band = state.phase === 'result' ? state.verdict.band : state.phase === 'consent' ? 'attention' : null;
-  const label =
-    state.phase === 'idle'
-      ? 'Check this video for AI-style writing'
-      : state.phase === 'consent'
-        ? 'Allow automatic checks'
-        : describeState(state);
+  const band = state.phase === 'result' ? displayBand(state.verdict) : null;
+  const label = state.phase === 'idle' ? 'Checking this video…' : describeState(state);
   const wide = state.phase === 'result' && (state.verdict.chunks?.length ?? 0) > 0;
 
   return (
     <div className={`ais-root${dark ? ' ais-dark' : ''}`}>
       {open ? (
-        <section className={`ais-panel${wide ? ' ais-panel-wide' : ''}`} role="dialog" aria-label="AI Script Check">
+        <section className={`ais-panel${wide ? ' ais-panel-wide' : ''}`} role="dialog" aria-label={APP_NAME}>
           <header className="ais-header">
             <span className="ais-logo">
               <SparkleIcon size={16} />
             </span>
-            <span className="ais-title">AI Script Check</span>
+            <span className="ais-title">{APP_NAME}</span>
             <button className="ais-close" aria-label="Close" onClick={() => setOpen(false)}>
               ×
             </button>
@@ -490,7 +425,7 @@ function FloatingBadge({
         </section>
       ) : (
         <button className="ais-launcher" aria-label={label} title={label} onClick={openAndCheck}>
-          {state.phase === 'loading' ? <span className="ais-spinner" /> : <SparkleIcon />}
+          {state.phase === 'loading' || state.phase === 'idle' ? <span className="ais-spinner" /> : <SparkleIcon />}
           {band && <span className={`ais-dot ais-band-${band}`} />}
         </button>
       )}

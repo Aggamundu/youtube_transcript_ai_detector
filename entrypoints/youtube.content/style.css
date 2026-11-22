@@ -7,13 +7,23 @@
   --ais-surface: #f2f2f2;
   --ais-accent: #4f46e5;
   --ais-accent-fg: #ffffff;
-  --ais-few: #1a7f37;
-  --ais-few-bg: #e6f4ea;
+  /* Brand red and green for bars, dots and the strip; the same two hues are used in light and dark themes. */
+  --ais-few: #06b148;
+  --ais-few-bg: rgba(6, 177, 72, 0.14);
+  /* Shades of the brand colours for small text, adjusted to reach 4.5:1 contrast on this theme's surfaces. */
+  --ais-few-text: #047a33;
+  --ais-many-text: #c01309;
+  --ais-some-text: #8a5d00;
   --ais-some: #9a6700;
   --ais-some-bg: #fff4d6;
-  --ais-many: #c62828;
-  --ais-many-bg: #fdecea;
+  --ais-many: #e3170a;
+  --ais-many-bg: rgba(227, 23, 10, 0.09);
   --ais-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  --ais-scrollbar: rgba(0, 0, 0, 0.22);
+  --ais-scrollbar-hover: rgba(0, 0, 0, 0.38);
+  --ais-time-bg: #e5e5e5;
+  --ais-time-fg: #272727;
+  --ais-time-hover: #d9d9d9;
   font-family: Roboto, Arial, sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -27,13 +37,21 @@
   --ais-border: rgba(255, 255, 255, 0.12);
   --ais-surface: #303030;
   --ais-accent: #6d64f5;
-  --ais-few: #57d27a;
-  --ais-few-bg: rgba(87, 210, 122, 0.14);
+  --ais-few: #06b148;
+  --ais-few-bg: rgba(6, 177, 72, 0.16);
+  --ais-few-text: #06b148;
+  --ais-many-text: #ff6b60;
+  --ais-some-text: #f2c14e;
   --ais-some: #f2c14e;
   --ais-some-bg: rgba(242, 193, 78, 0.14);
-  --ais-many: #ff7b72;
-  --ais-many-bg: rgba(255, 123, 114, 0.14);
+  --ais-many: #e3170a;
+  --ais-many-bg: rgba(227, 23, 10, 0.16);
   --ais-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --ais-scrollbar: rgba(255, 255, 255, 0.22);
+  --ais-scrollbar-hover: rgba(255, 255, 255, 0.38);
+  --ais-time-bg: #272727;
+  --ais-time-fg: #ffffff;
+  --ais-time-hover: #3f3f3f;
 }
 
 .ais-root *,
@@ -101,17 +119,6 @@
   background: var(--ais-muted);
 }
 
-/* One-time consent is needed before automatic checks can run. */
-.ais-dot.ais-band-attention {
-  background: var(--ais-accent-fg);
-  animation: ais-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes ais-pulse {
-  50% {
-    opacity: 0.35;
-  }
-}
 
 .ais-spinner {
   display: inline-block;
@@ -205,33 +212,48 @@
   overflow-y: auto;
 }
 
+/* Slim, rounded scrollbar matching the theme; only the floating Shorts panel still scrolls internally. */
+.ais-body::-webkit-scrollbar {
+  width: 10px;
+}
+
+.ais-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ais-body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--ais-scrollbar) padding-box;
+}
+
+.ais-body::-webkit-scrollbar-thumb:hover {
+  background: var(--ais-scrollbar-hover) padding-box;
+}
+
+/* Firefox has no ::-webkit-scrollbar, so it gets the standard properties instead. */
+@supports not selector(::-webkit-scrollbar) {
+  .ais-body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--ais-scrollbar) transparent;
+  }
+}
+
 .ais-body p {
   margin: 0 0 12px;
 }
 
-.ais-primary,
+/* "Try again" button on errors. */
 .ais-secondary {
   width: 100%;
   padding: 10px 16px;
   border: 0;
   border-radius: 10px;
+  background: var(--ais-surface);
+  color: var(--ais-fg);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
-}
-
-.ais-primary {
-  background: var(--ais-accent);
-  color: var(--ais-accent-fg);
-}
-
-.ais-primary:hover {
-  filter: brightness(1.08);
-}
-
-.ais-secondary {
-  background: var(--ais-surface);
-  color: var(--ais-fg);
 }
 
 .ais-loading {
@@ -257,6 +279,12 @@
 
 .ais-verdict.ais-band-few {
   background: var(--ais-few-bg);
+}
+
+/* The "too short to be sure" line in the amber verdict card. */
+.ais-verdict .ais-too-short {
+  color: var(--ais-some-text);
+  font-weight: 600;
 }
 
 .ais-verdict.ais-band-some {
@@ -287,32 +315,6 @@
   text-transform: uppercase;
 }
 
-.ais-signals {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.ais-signals li {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--ais-surface);
-}
-
-.ais-signals q {
-  display: block;
-  margin-bottom: 4px;
-  font-style: italic;
-}
-
-.ais-signals span {
-  color: var(--ais-muted);
-  font-size: 13px;
-}
-
 /* Inline card at the top of YouTube's sidebar, next to the video. */
 .ais-inline {
   display: block;
@@ -322,6 +324,8 @@
 .ais-card {
   display: flex;
   flex-direction: column;
+  /* The content script sets --ais-card-max so the card's bottom lines up with the bottom of the video player. */
+  max-height: var(--ais-card-max, 560px);
   overflow: hidden;
   border: 1px solid var(--ais-border);
   border-radius: 12px;
@@ -330,21 +334,25 @@
 }
 
 .ais-card .ais-header {
-  padding: 10px 8px 10px 14px;
+  gap: 6px;
+  padding: 10px 6px 10px 14px;
 }
 
 .ais-card.ais-collapsed .ais-header {
   border-bottom: 0;
 }
 
-/* Long breakdowns scroll inside the card so the recommendations below stay reachable. */
+/* The body fills the card below the header and is its one scroll area: verdict, strip and sections scroll together. */
 .ais-card .ais-body {
-  max-height: min(560px, calc(100vh - 160px));
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
+/* 14px so the full name fits beside the result pill in the sidebar's width. */
 .ais-card .ais-title {
   flex: 1;
   min-width: 0;
+  font-size: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -373,17 +381,17 @@
 
 .ais-pill.ais-band-few {
   background: var(--ais-few-bg);
-  color: var(--ais-few);
+  color: var(--ais-few-text);
 }
 
 .ais-pill.ais-band-some {
   background: var(--ais-some-bg);
-  color: var(--ais-some);
+  color: var(--ais-some-text);
 }
 
 .ais-pill.ais-band-many {
   background: var(--ais-many-bg);
-  color: var(--ais-many);
+  color: var(--ais-many-text);
 }
 
 .ais-spinner.ais-spinner-sm {
@@ -423,15 +431,15 @@
 }
 
 .ais-text-few {
-  color: var(--ais-few);
+  color: var(--ais-few-text);
 }
 
 .ais-text-some {
-  color: var(--ais-some);
+  color: var(--ais-some-text);
 }
 
 .ais-text-many {
-  color: var(--ais-many);
+  color: var(--ais-many-text);
 }
 
 .ais-meter {
@@ -462,14 +470,9 @@
   margin-bottom: 14px;
 }
 
-/* Keeps the heading and strip visible while scrolling a long section list (offset cancels the body padding). */
+/* Heading and strip above the section list; not pinned, so they scroll away with the rest of the card. */
 .ais-breakdown-sticky {
-  position: sticky;
-  top: -16px;
-  z-index: 1;
-  margin: 0 -16px;
-  padding: 8px 16px 2px;
-  background: var(--ais-bg);
+  padding-top: 8px;
 }
 
 .ais-breakdown-head {
@@ -508,12 +511,6 @@
 }
 
 /* Heat strip: the transcript from start to end, one segment per section. */
-.ais-section-note {
-  margin: 0 0 8px;
-  font-size: 12px;
-  line-height: 1.4;
-}
-
 .ais-strip {
   display: flex;
   gap: 2px;
@@ -556,8 +553,8 @@
   padding: 8px 12px 10px;
   border-radius: 10px;
   background: var(--ais-surface);
-  /* Clears the sticky strip when a section is scrolled into view. */
-  scroll-margin: 96px 0 8px;
+  /* Small gap from the card's edge when a section is scrolled into view. */
+  scroll-margin: 8px;
 }
 
 .ais-chunk-head {
@@ -604,8 +601,9 @@
   padding: 3px 8px;
   border: 0;
   border-radius: 999px;
-  background: var(--ais-bg);
-  color: var(--ais-accent);
+  /* YouTube-style chip: light grey in the light theme, dark grey in the dark theme (tokens set on .ais-root). */
+  background: var(--ais-time-bg);
+  color: var(--ais-time-fg);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -615,70 +613,12 @@
 
 .ais-time:hover,
 .ais-time:focus-visible {
-  background: var(--ais-accent);
-  color: var(--ais-accent-fg);
+  background: var(--ais-time-hover);
 }
 
-.ais-kicker {
-  color: var(--ais-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-/* Verdict breakdown: how much of the speech falls in each band. */
-.ais-vb {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--ais-border);
-}
-
-.ais-vb-bar {
-  display: flex;
-  gap: 2px;
-  height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
-}
-
-.ais-vb-bar span {
-  flex-basis: 0;
-  min-width: 3px;
-}
-
-.ais-vb-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
-}
-
-.ais-vb-legend li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ais-vb-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-
-.ais-vb-name {
-  flex: 1;
-  font-weight: 600;
-}
-
-.ais-vb-count {
-  color: var(--ais-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
+.ais-time:focus-visible {
+  outline: 2px solid var(--ais-fg);
+  outline-offset: 2px;
 }
 
 .ais-chunk-score {
@@ -701,12 +641,22 @@
   color: var(--ais-fg);
 }
 
+/* Footer: caption info, then the footnotes explaining the scores. */
 .ais-body .ais-meta {
   margin: 0;
   padding-top: 12px;
   border-top: 1px solid var(--ais-border);
   color: var(--ais-muted);
   font-size: 12px;
+  line-height: 1.4;
+}
+
+.ais-body .ais-meta p {
+  margin: 0 0 6px;
+}
+
+.ais-body .ais-meta p:last-child {
+  margin-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -718,9 +668,5 @@
 
   .ais-spinner {
     animation-duration: 2s;
-  }
-
-  .ais-dot.ais-band-attention {
-    animation: none;
   }
 }

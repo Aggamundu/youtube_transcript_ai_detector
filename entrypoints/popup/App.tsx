@@ -1,61 +1,60 @@
 import { useEffect, useState } from 'react';
-import { describeState } from '@/utils/labels';
-import type { StatusRequest, StatusResponse } from '@/utils/messages';
-import { getSettings, updateSettings, type Settings } from '@/utils/settings';
+import SparkleIcon from '@/components/SparkleIcon';
+import { APP_NAME } from '@/utils/brand';
+import { getSettings, updateSettings } from '@/utils/settings';
 
-/** Asks the active tab's content script for its status, or null when it is not a YouTube video page. */
-async function readStatus(): Promise<StatusResponse | null> {
-  try {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id === undefined) return null;
-    const request: StatusRequest = { type: 'getStatus' };
-    const status: StatusResponse | undefined = await browser.tabs.sendMessage(tab.id, request);
-    return status?.videoId ? status : null;
-  } catch {
-    return null;
-  }
+/** Standard power symbol: an open circle with a vertical bar through the gap at the top. */
+function PowerIcon() {
+  return (
+    <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M7.05 6.05a8 8 0 1 0 9.9 0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <path d="M12 3v8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
 }
 
-/** Popup that shows the current video's status and holds the auto-check opt-in. */
+/** Toolbar popup: the extension's logo and a power button that turns it on or off everywhere. */
 function App() {
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [status, setStatus] = useState<StatusResponse | null | undefined>(undefined);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
-    void getSettings().then(setSettings);
-    void readStatus().then(setStatus);
+    void getSettings().then((settings) => setEnabled(settings.enabled));
   }, []);
 
-  /** Turns automatic checking on or off, counting the visible disclosure as consent. */
-  const toggleAuto = async (enabled: boolean) => {
-    setSettings(await updateSettings(enabled ? { autoAnalyze: true, disclosureAccepted: true } : { autoAnalyze: false }));
+  /** Flips the master switch; open YouTube tabs pick up the change immediately. */
+  const toggle = async () => {
+    if (enabled === null) return;
+    setEnabled((await updateSettings({ enabled: !enabled })).enabled);
   };
 
+  const on = enabled === true;
   return (
-    <main className="popup">
-      <h1>AI Script Check</h1>
-      <p className="status">
-        {status === undefined
-          ? 'Loading…'
-          : status
-            ? describeState(status.state)
-            : 'Open a YouTube video or Short to check its script.'}
+    <main className={`popup${on ? ' is-on' : ''}`}>
+      <div className="logo">
+        <span className="logo-mark">
+          <SparkleIcon size={22} />
+        </span>
+        <span className="logo-name">{APP_NAME}</span>
+      </div>
+      <button
+        className="power"
+        role="switch"
+        aria-checked={on}
+        aria-label={`${APP_NAME} is ${on ? 'on' : 'off'}`}
+        disabled={enabled === null}
+        onClick={() => void toggle()}
+      >
+        <PowerIcon />
+      </button>
+      <p className="state" aria-hidden="true">
+        {enabled === null ? '' : on ? 'On' : 'Off'}
       </p>
-      <label className="toggle">
-        <input
-          type="checkbox"
-          checked={settings?.autoAnalyze ?? false}
-          disabled={!settings}
-          onChange={(e) => void toggleAuto(e.target.checked)}
-        />
-        Check every video automatically
-      </label>
-      <p className="note">
-        Checking sends the video ID and its caption text to our server for analysis, along with a random install ID used
-        for usage limits. Transcripts are not stored. With automatic checking on, this includes every video you watch.
-        Turn it off to check only when you click the launcher.
-      </p>
-      <p className="note">Results are estimates based on writing patterns, not proof of how a script was written.</p>
     </main>
   );
 }

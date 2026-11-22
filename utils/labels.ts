@@ -9,6 +9,8 @@ export function bandLabel(band: Band): string {
   switch (band) {
     case 'few':
       return 'Likely human-written';
+    case 'some':
+      return 'Possibly AI-written';
     case 'many':
       return 'Likely AI-written';
     case 'insufficient':
@@ -16,29 +18,22 @@ export function bandLabel(band: Band): string {
   }
 }
 
-/** Short label for one section's band, used in the breakdown. */
+/** Short label for a band, used in the breakdown and the header pill. */
 export function sectionLabel(band: Exclude<Band, 'insufficient'>): string {
-  return band === 'many' ? 'Likely AI' : 'Likely human';
+  return band === 'many' ? 'Likely AI' : band === 'some' ? 'Possibly AI' : 'Likely human';
 }
 
-export interface BandShare {
-  band: Exclude<Band, 'insufficient'>;
-  sections: number;
-  /** Share of the transcript's words, 0-1. */
-  share: number;
+// Shown in the verdict card for one-section videos, which caused every false flag on the 26,670-video human test set.
+export const TOO_SHORT_NOTE = 'Too short to be sure: this video has only one section of speech.';
+
+/** True for a scored video with only one section, whose verdict is too short to be sure of either way. */
+export function isTooShortToBeSure(verdict: Verdict): boolean {
+  return verdict.band !== 'insufficient' && verdict.chunks?.length === 1;
 }
 
-/** Totals sections and share of the transcript per band, from most to least AI-like. */
-export function bandBreakdown(chunks: ChunkScore[]): BandShare[] {
-  const totalWords = chunks.reduce((sum, c) => sum + (c.end - c.start), 0) || 1;
-  return (['many', 'few'] as const).map((band) => {
-    const inBand = chunks.filter((c) => c.band === band);
-    return {
-      band,
-      sections: inBand.length,
-      share: inBand.reduce((sum, c) => sum + (c.end - c.start), 0) / totalWords,
-    };
-  });
+/** Band whose colour the verdict card, header pill and launcher dot use: amber ("some") for one-section videos. */
+export function displayBand(verdict: Verdict): Band {
+  return isTooShortToBeSure(verdict) ? 'some' : verdict.band;
 }
 
 /** Explains in one sentence why no verdict is possible. */
@@ -88,13 +83,10 @@ export function quotaMessage(now = new Date()): string {
   return `Daily check limit reached. It resets at ${quotaResetTime(now)}.`;
 }
 
-/** One-line summary of a badge state, used by the popup. */
+/** One-line summary of a badge state, used as the Shorts launcher's label. */
 export function describeState(state: BadgeState): string {
   switch (state.phase) {
     case 'idle':
-      return 'Not checked yet.';
-    case 'consent':
-      return 'Waiting for you to allow automatic checks. Open the panel on the video to agree.';
     case 'loading':
       return 'Checking…';
     case 'result':
@@ -102,7 +94,7 @@ export function describeState(state: BadgeState): string {
         ? `${bandLabel('insufficient')}. ${insufficientReason(state.verdict)}`
         : `${bandLabel(state.verdict.band)}${
             state.verdict.probability !== undefined ? `, ${formatPercent(state.verdict.probability)}` : ''
-          } (${state.verdict.confidence} confidence)`;
+          }`;
     case 'unavailable':
       return failureReason(state.reason);
     case 'quota':

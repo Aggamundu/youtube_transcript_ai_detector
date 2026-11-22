@@ -1,4 +1,4 @@
-import type { ApiChunk, Band, ChunkScore } from './types';
+import type { ApiChunk, ChunkScore, SectionBand } from './types';
 
 // Cut-off on the classifier probability; keep in sync with PROBABILITY_BANDS in server/src/analysis.ts.
 // `many` is the detector's calibrated threshold; there is deliberately no "unclear" band.
@@ -7,7 +7,7 @@ export const MAX_CHUNKS = 200;
 export const EXCERPT_WORDS = 60;
 
 /** Maps a classifier probability to a band using the placeholder cut-offs. */
-export function probabilityToBand(probability: number): Exclude<Band, 'insufficient'> {
+export function probabilityToBand(probability: number): SectionBand {
   return probability >= CHUNK_BANDS.many ? 'many' : 'few';
 }
 

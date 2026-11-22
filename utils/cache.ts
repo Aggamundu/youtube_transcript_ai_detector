@@ -6,7 +6,8 @@ export const INSUFFICIENT_TTL_MS = 24 * 60 * 60 * 1000;
 export const MAX_ENTRIES = 500;
 // Bump when the backend's scoring changes (model, threshold or how sections are combined), so verdicts saved
 // under the old rule are not shown again. 2: the headline became the mean of all sections (was 3 of them).
-export const CACHE_VERSION = 3; // 3: the "unclear" band was removed
+// 3: the "unclear" band was removed. 4: round-4 model, and one-section videos above 0.5 became "Possibly AI".
+export const CACHE_VERSION = 4;
 
 const INDEX_KEY = `cacheIndex:v${CACHE_VERSION}`;
 

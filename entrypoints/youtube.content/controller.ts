@@ -5,7 +5,6 @@ import type {
   TranscriptResponseMessage,
 } from '@/utils/messages';
 import { WINDOW_SOURCE } from '@/utils/messages';
-import { getSettings, updateSettings } from '@/utils/settings';
 import type { BadgeState, TranscriptResponse } from '@/utils/types';
 
 const TRANSCRIPT_TIMEOUT_MS = 40_000;
@@ -79,35 +78,25 @@ export class AnalysisController {
     this.listeners.forEach((listener) => listener());
   }
 
-  /** Shows a cached verdict if there is one, and otherwise schedules the automatic check (or asks for consent first). */
+  /**
+   * Shows a cached verdict if there is one, and otherwise schedules the automatic check.
+   * The controller only exists while the extension is switched on, so every video is checked automatically.
+   */
   async init(autoDwellMs: number) {
     const cached = await askBackground({ type: 'getCached', videoId: this.videoId }).catch(() => null);
     if (cached?.status === 'ok') {
       this.setState({ phase: 'result', verdict: cached.verdict });
       return;
     }
-    const settings = await getSettings();
-    if (settings.autoAnalyze && !settings.disclosureAccepted) {
-      // Auto-check is on but nothing may be sent yet; the launcher flags that one-time consent is needed.
-      if (this.state.phase === 'idle') this.setState({ phase: 'consent' });
-      return;
-    }
-    if (settings.autoAnalyze) {
-      // Skip the automatic check if the user already started one from the launcher.
-      this.autoTimer = setTimeout(() => {
-        if (this.state.phase === 'idle') void this.run();
-      }, autoDwellMs);
-    }
+    // Skip the automatic check if one already started (e.g. from the Shorts launcher).
+    this.autoTimer = setTimeout(() => {
+      if (this.state.phase === 'idle') void this.run();
+    }, autoDwellMs);
   }
 
-  /** Starts a check, asking for consent first if the user has not seen the disclosure. */
+  /** Fetches this video's transcript, sends it for scoring and shows the result. */
   async run() {
     if (this.state.phase === 'loading') return;
-    const settings = await getSettings();
-    if (!settings.disclosureAccepted) {
-      this.setState({ phase: 'consent' });
-      return;
-    }
     this.setState({ phase: 'loading' });
 
     const transcript = await requestTranscript(this.videoId);
@@ -132,12 +121,6 @@ export class AnalysisController {
       await new Promise((resolve) => setTimeout(resolve, PENDING_RETRY_MS));
     }
     this.setState({ phase: 'error', message: 'The check is taking too long.' });
-  }
-
-  /** Records that the user accepted the disclosure and starts the check. */
-  async acceptAndRun() {
-    await updateSettings({ disclosureAccepted: true });
-    await this.run();
   }
 
   /** Stops timers and ignores any result that arrives later. */

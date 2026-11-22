@@ -5,7 +5,6 @@ import type { Verdict } from '../utils/types';
 
 const verdict: Verdict = {
   band: 'few',
-  confidence: 'low',
   signals: [],
   captionKind: 'manual',
   wordCount: 400,
