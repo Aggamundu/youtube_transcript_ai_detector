@@ -20,7 +20,10 @@ import { isVideoId } from '@/utils/video-id';
 // WXT's `browser` API is not available here, so this file only talks to the page and to window messages.
 // The fallback order itself lives in utils/transcript-source.ts, where it is unit tested.
 
-const PANEL_WAIT_MS = 3_000;
+/** How long to wait for the description's "Show transcript" button. */
+const PANEL_WAIT_MS = 5_000;
+/** How long to wait for the panel's lines once it is opened (they took ~0.3 s for a 19-minute video). */
+const PANEL_LOAD_MS = 10_000;
 const POLL_MS = 250;
 
 /** Caption request URLs the player made with a proof-of-origin token, keyed by video ID. */
@@ -67,16 +70,10 @@ function hookNetwork() {
   };
 }
 
-/** Returns the player element that exposes the player API, preferring the Shorts player on Shorts pages. */
+/** Returns the watch page's player element when it exposes the player API. */
 function getPlayerElement(): any {
-  const ids = location.pathname.startsWith('/shorts/')
-    ? ['#shorts-player', '#movie_player']
-    : ['#movie_player', '#shorts-player'];
-  for (const selector of ids) {
-    const el = document.querySelector(selector) as any;
-    if (el?.getPlayerResponse) return el;
-  }
-  return null;
+  const el = document.querySelector('#movie_player') as any;
+  return el?.getPlayerResponse ? el : null;
 }
 
 /** Reads the player response for the given video, or null while it is missing or belongs to another video. */
@@ -96,45 +93,68 @@ function triggerCaptionLoad(track: CaptionTrack) {
   }
 }
 
-/** Reads the segments of the expanded transcript panel, with their timestamps when the panel shows them. */
-function readTranscriptPanel(): CaptionText {
-  const panel = document.querySelector(
-    'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"][visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]',
+// Transcript lines in both panel versions: the older ytd-transcript-segment-renderer, and the newer
+// transcript-segment-view-model (checked on youtube.com 2026-11-24), whose panel has no target-id and sits
+// under an "In this video" header with Chapters / Transcript tabs.
+const SEGMENT = 'ytd-transcript-segment-renderer, transcript-segment-view-model';
+const SEGMENT_TEXT = '.segment-text, span[role="text"], span.yt-core-attributed-string';
+const SEGMENT_TIME = '.segment-timestamp, .ytwTranscriptSegmentViewModelTimestamp';
+const PANEL_CLOSE = 'button[aria-label="Close"], button[aria-label="Close transcript"]';
+
+/** The open engagement panel that shows transcript lines, in either panel version. */
+function findTranscriptPanel(): Element | null {
+  const panels = document.querySelectorAll('ytd-engagement-panel-section-list-renderer');
+  return (
+    Array.from(panels).find(
+      (panel) =>
+        panel.getAttribute('visibility') === 'ENGAGEMENT_PANEL_VISIBILITY_EXPANDED' && panel.querySelector(SEGMENT),
+    ) ?? null
   );
-  if (!panel) return EMPTY_CAPTIONS;
-  const rows = panel.querySelectorAll('ytd-transcript-segment-renderer');
-  if (rows.length > 0) {
-    // Unverified selectors: rows without a readable timestamp make the whole result drop its cue times.
-    const lines = Array.from(rows, (row) => ({
-      text: row.querySelector('.segment-text')?.textContent ?? '',
-      start: parseTimestamp(row.querySelector('.segment-timestamp')?.textContent ?? ''),
-    }));
-    const timed = lines.every((line) => line.start !== null);
-    const captions = joinCues(lines.map((line) => ({ text: line.text, start: line.start ?? 0 })));
-    return timed ? captions : { text: captions.text, cues: [] };
-  }
-  // Newer panel markup: text only.
-  const segments = panel.querySelectorAll('transcript-segment-view-model span.yt-core-attributed-string');
-  return { text: joinCues(Array.from(segments, (el) => ({ text: el.textContent ?? '', start: 0 }))).text, cues: [] };
 }
 
-/** Opens the transcript panel from the description on watch pages and reads it. */
+/** Reads the lines of the open transcript panel, with their timestamps when every line has one. */
+function readTranscriptPanel(): CaptionText {
+  const panel = findTranscriptPanel();
+  if (!panel) return EMPTY_CAPTIONS;
+  const lines = Array.from(panel.querySelectorAll(SEGMENT), (row) => ({
+    text: row.querySelector(SEGMENT_TEXT)?.textContent ?? '',
+    start: parseTimestamp(row.querySelector(SEGMENT_TIME)?.textContent ?? ''),
+  }));
+  const timed = lines.length > 0 && lines.every((line) => line.start !== null);
+  const captions = joinCues(lines.map((line) => ({ text: line.text, start: line.start ?? 0 })));
+  return timed ? captions : { text: captions.text, cues: [] };
+}
+
+/**
+ * Opens the transcript panel from the description and reads it. A panel the extension opened is closed again (and the
+ * description collapsed) afterwards, so it doesn't stay open under the card; one the viewer opened is left alone.
+ */
 async function readTranscriptFromDom(): Promise<CaptionText> {
-  if (location.pathname.startsWith('/shorts/')) return EMPTY_CAPTIONS;
   const alreadyOpen = readTranscriptPanel();
   if (alreadyOpen.text) return alreadyOpen;
   // The transcript button only exists once the description is expanded.
   const expand = document.querySelector('ytd-text-inline-expander #expand') as HTMLElement | null;
+  const expandedByUs = !!expand && expand.offsetParent !== null;
   expand?.click();
   const button = await waitFor(
     () => document.querySelector('ytd-video-description-transcript-section-renderer button') as HTMLElement | null,
     PANEL_WAIT_MS,
   );
   button?.click();
-  return (await waitFor(() => {
-    const captions = readTranscriptPanel();
-    return captions.text ? captions : null;
-  }, PANEL_WAIT_MS)) ?? EMPTY_CAPTIONS;
+  // Wait until the line count stops changing, so a panel still filling in isn't read half-way.
+  let lastCount = -1;
+  const captions =
+    (await waitFor(() => {
+      const count = findTranscriptPanel()?.querySelectorAll(SEGMENT).length ?? 0;
+      const settled = count > 0 && count === lastCount;
+      lastCount = count;
+      if (!settled) return null;
+      const read = readTranscriptPanel();
+      return read.text ? read : null;
+    }, PANEL_LOAD_MS)) ?? EMPTY_CAPTIONS;
+  if (button) (findTranscriptPanel()?.querySelector(PANEL_CLOSE) as HTMLElement | null)?.click();
+  if (expandedByUs) (document.querySelector('ytd-text-inline-expander #collapse') as HTMLElement | null)?.click();
+  return captions;
 }
 
 const env: TranscriptEnv = {

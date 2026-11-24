@@ -1,32 +1,28 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import SparkleIcon from '@/components/SparkleIcon';
+import Logo from '@/components/Logo';
 import type { AnalysisController } from '@/entrypoints/youtube.content/controller';
 import { APP_NAME } from '@/utils/brand';
 import { CHUNK_BANDS, formatPercent, formatTime } from '@/utils/chunks';
 import {
   bandLabel,
   chunkSummary,
-  describeState,
-  DISCLAIMER,
   displayBand,
   failureReason,
   insufficientReason,
   isTooShortToBeSure,
   PAUSED_MESSAGE,
   quotaMessage,
-  SECTION_NOTE,
   sectionLabel,
   TOO_SHORT_NOTE,
 } from '@/utils/labels';
 import { seekVideo } from '@/utils/player';
-import type { BadgeState, ChunkScore, Verdict } from '@/utils/types';
+import { loadingPercent, loadingStepLabel } from '@/utils/progress';
+import type { BadgeState, ChunkScore, LoadingStep, Verdict } from '@/utils/types';
 
 interface BadgeProps {
   controller: AnalysisController;
   /** Jumps the video to a time in seconds; defaults to seeking YouTube's player. */
   onSeek?: (seconds: number) => void;
-  /** "inline" renders a card in the page's sidebar; "floating" renders the edge launcher and its panel. */
-  variant?: 'inline' | 'floating';
 }
 
 /** Calls back whenever YouTube toggles the `dark` attribute it puts on <html>. */
@@ -223,7 +219,7 @@ function ResultView({ verdict, onSeek }: { verdict: Verdict; onSeek: (seconds: n
   );
 }
 
-/** Footer with the caption type and word count, followed by the footnotes on what the scores mean. */
+/** Footer with the caption type, word count and number of sections. */
 function ResultMeta({ verdict }: { verdict: Verdict }) {
   const sections = verdict.chunks?.length ?? 0;
   return (
@@ -232,13 +228,44 @@ function ResultMeta({ verdict }: { verdict: Verdict }) {
         {verdict.captionKind === 'asr' ? 'Auto-generated captions' : 'Uploaded captions'} · {verdict.wordCount} words
         {verdict.chunks ? ` · ${sections} ${sections === 1 ? 'section' : 'sections'}` : ''}
       </p>
-      {verdict.band !== 'insufficient' && <p>{DISCLAIMER}</p>}
-      {verdict.band !== 'insufficient' && sections > 1 && <p>{SECTION_NOTE}</p>}
     </footer>
   );
 }
 
-/** Renders the panel content for the current check state. */
+/** Returns the running step's label and estimated percent, re-rendering a few times a second while a check runs. */
+function useLoadingProgress(state: BadgeState): { label: string; percent: number } | null {
+  const checking = state.phase === 'idle' || state.phase === 'loading';
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!checking) return;
+    const timer = setInterval(() => setNow(Date.now()), 150);
+    return () => clearInterval(timer);
+  }, [checking]);
+  if (!checking) return null;
+  const step: LoadingStep = (state.phase === 'loading' && state.step) || 'captions';
+  const since = (state.phase === 'loading' && state.since) || now;
+  const sections = state.phase === 'loading' ? state.sections : undefined;
+  const elapsed = now - since;
+  return { label: loadingStepLabel(step, sections, elapsed), percent: loadingPercent(step, elapsed, sections) };
+}
+
+/** Thin progress bar for a running check; the width eases between steps through a CSS transition. */
+function ProgressBar({ percent, label, done = false }: { percent: number; label: string; done?: boolean }) {
+  return (
+    <div
+      className={`ais-progress${done ? ' ais-progress-done' : ''}`}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+    >
+      <div className="ais-progress-fill" style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+/** Renders the card body for the current check state. */
 function PanelBody({
   state,
   controller,
@@ -249,15 +276,10 @@ function PanelBody({
   onSeek: (seconds: number) => void;
 }) {
   switch (state.phase) {
-    // Idle only lasts until the automatic check starts a moment later, so it looks the same as checking.
+    // While checking, the card shows only its header's percent and progress bar.
     case 'idle':
     case 'loading':
-      return (
-        <div className="ais-loading">
-          <span className="ais-spinner" />
-          Reading the captions and checking…
-        </div>
-      );
+      return null;
     case 'result':
       return <ResultView verdict={state.verdict} onSeek={onSeek} />;
     case 'unavailable':
@@ -294,13 +316,16 @@ function PanelBody({
   }
 }
 
+// How long the finished bar stays: its fill to 100% (0.25s) plus its fade (0.25s after a 0.2s delay), in style.css.
+const FINISH_MS = 500;
+
 // Remembered across videos and remounts for this tab, so collapsing the card sticks while browsing.
 let inlineCollapsed = false;
 
 /** Short status shown in the inline card's header, so the result is visible even when collapsed. */
-function HeaderStatus({ state }: { state: BadgeState }) {
+function HeaderStatus({ state, percent }: { state: BadgeState; percent?: number }) {
   if (state.phase === 'loading' || state.phase === 'idle') {
-    return <span className="ais-spinner ais-spinner-sm" aria-label="Checking" />;
+    return <span className="ais-progress-pct ais-header-pct">{percent ?? 0}%</span>;
   }
   if (state.phase !== 'result') return null;
   const { band, probability } = state.verdict;
@@ -330,14 +355,33 @@ function InlineCard({
     setCollapsed(inlineCollapsed);
   };
 
+  // While a check runs, only the header's percent and the bar under it show; the body appears once there is a result.
+  const progress = useLoadingProgress(state);
+  const checking = progress !== null;
+  const showBody = !collapsed && !checking;
+
+  // When a check ends, the body shows at once while the bar briefly fills to 100% and fades, instead of vanishing.
+  // Set during render (not in an effect) so the bar never drops out for a frame between the last percent and 100%.
+  const [finishing, setFinishing] = useState(false);
+  const [wasChecking, setWasChecking] = useState(checking);
+  if (wasChecking !== checking) {
+    setWasChecking(checking);
+    setFinishing(!checking);
+  }
+  useEffect(() => {
+    if (!finishing) return;
+    const timer = setTimeout(() => setFinishing(false), FINISH_MS);
+    return () => clearTimeout(timer);
+  }, [finishing]);
+
   return (
-    <section className={`ais-card${collapsed ? ' ais-collapsed' : ''}`} aria-label={APP_NAME}>
+    <section className={`ais-card${showBody ? '' : ' ais-collapsed'}`} aria-label={APP_NAME} aria-busy={checking}>
       <header className="ais-header">
         <span className="ais-logo">
-          <SparkleIcon size={16} />
+          <Logo size={22} />
         </span>
         <span className="ais-title">{APP_NAME}</span>
-        <HeaderStatus state={state} />
+        <HeaderStatus state={state} percent={progress?.percent} />
         <button
           className="ais-close ais-chevron"
           aria-expanded={!collapsed}
@@ -348,8 +392,21 @@ function InlineCard({
             <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
         </button>
+        {/* One element throughout, so the fill animates from its last percent to 100% when the check ends. */}
+        {(progress || finishing) && (
+          <ProgressBar
+            percent={progress?.percent ?? 100}
+            label={progress ? progress.label : 'Check finished'}
+            done={!progress}
+          />
+        )}
       </header>
-      {!collapsed && (
+      {progress && (
+        <p className="ais-progress-status" aria-live="polite">
+          {progress.label}
+        </p>
+      )}
+      {showBody && (
         <div className="ais-body">
           <PanelBody state={state} controller={controller} onSeek={onSeek} />
         </div>
@@ -358,77 +415,13 @@ function InlineCard({
   );
 }
 
-/** Shows the check for the current video: inline in the page's sidebar, or as a floating launcher where there is none. */
-export default function Badge({ controller, onSeek = seekVideo, variant = 'floating' }: BadgeProps) {
+/** Shows the check for the current video as a card in the watch page's sidebar. */
+export default function Badge({ controller, onSeek = seekVideo }: BadgeProps) {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   const dark = useSyncExternalStore(subscribeTheme, isYouTubeDark);
-  if (variant === 'inline') {
-    return (
-      <div className={`ais-root ais-inline${dark ? ' ais-dark' : ''}`}>
-        <InlineCard state={state} controller={controller} onSeek={onSeek} />
-      </div>
-    );
-  }
-  return <FloatingBadge state={state} controller={controller} onSeek={onSeek} dark={dark} />;
-}
-
-/** Floating launcher pinned to the top-right edge that opens a panel; used on Shorts, which have no sidebar. */
-function FloatingBadge({
-  state,
-  controller,
-  onSeek,
-  dark,
-}: {
-  state: BadgeState;
-  controller: AnalysisController;
-  onSeek: (seconds: number) => void;
-  dark: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-    /** Closes the panel when Escape is pressed. */
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  /** Opens the panel and starts a check when this video has not been checked yet. */
-  const openAndCheck = () => {
-    setOpen(true);
-    if (state.phase === 'idle') void controller.run();
-  };
-
-  const band = state.phase === 'result' ? displayBand(state.verdict) : null;
-  const label = state.phase === 'idle' ? 'Checking this video…' : describeState(state);
-  const wide = state.phase === 'result' && (state.verdict.chunks?.length ?? 0) > 0;
-
   return (
-    <div className={`ais-root${dark ? ' ais-dark' : ''}`}>
-      {open ? (
-        <section className={`ais-panel${wide ? ' ais-panel-wide' : ''}`} role="dialog" aria-label={APP_NAME}>
-          <header className="ais-header">
-            <span className="ais-logo">
-              <SparkleIcon size={16} />
-            </span>
-            <span className="ais-title">{APP_NAME}</span>
-            <button className="ais-close" aria-label="Close" onClick={() => setOpen(false)}>
-              ×
-            </button>
-          </header>
-          <div className="ais-body">
-            <PanelBody state={state} controller={controller} onSeek={onSeek} />
-          </div>
-        </section>
-      ) : (
-        <button className="ais-launcher" aria-label={label} title={label} onClick={openAndCheck}>
-          {state.phase === 'loading' || state.phase === 'idle' ? <span className="ais-spinner" /> : <SparkleIcon />}
-          {band && <span className={`ais-dot ais-band-${band}`} />}
-        </button>
-      )}
+    <div className={`ais-root ais-inline${dark ? ' ais-dark' : ''}`}>
+      <InlineCard state={state} controller={controller} onSeek={onSeek} />
     </div>
   );
 }

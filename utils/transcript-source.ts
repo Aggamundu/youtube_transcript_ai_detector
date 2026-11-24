@@ -47,23 +47,34 @@ export async function getTranscript(videoId: string, env: TranscriptEnv): Promis
   env.debug('step 2 (baseUrl) chars:', captions.text.length);
   if (captions.text) return found(captions);
 
+  // A signed request the player already made (e.g. the viewer has captions on) costs nothing to reuse.
   env.refreshCaptured();
-  if (!env.getCapturedUrl(videoId)) {
-    env.triggerCaptionLoad(track);
-    await env.waitFor(() => {
-      env.refreshCaptured();
-      return env.getCapturedUrl(videoId);
-    }, CAPTURE_WAIT_MS);
-  }
-  const signedUrl = env.getCapturedUrl(videoId);
-  env.debug('step 3 (captured request):', signedUrl ? 'found' : 'none');
-  if (signedUrl) {
-    captions = await env.fetchCaptionText(signedUrl);
+  const alreadyCaptured = env.getCapturedUrl(videoId);
+  env.debug('step 3 (captured request):', alreadyCaptured ? 'found' : 'none');
+  if (alreadyCaptured) {
+    captions = await env.fetchCaptionText(alreadyCaptured);
     env.debug('step 3 chars:', captions.text.length);
     if (captions.text) return found(captions);
   }
 
+  // The transcript panel usually reads in about a second, so it goes before the slow wait below.
   captions = await env.readTranscriptFromDom();
   env.debug('step 4 (transcript panel) chars:', captions.text.length);
-  return captions.text ? found(captions) : { ok: false, reason: 'gated' };
+  if (captions.text) return found(captions);
+
+  // Last resort: ask the player to load captions and wait for the signed request it makes.
+  if (!alreadyCaptured) {
+    env.triggerCaptionLoad(track);
+    const signedUrl = await env.waitFor(() => {
+      env.refreshCaptured();
+      return env.getCapturedUrl(videoId);
+    }, CAPTURE_WAIT_MS);
+    env.debug('step 5 (requested captions):', signedUrl ? 'found' : 'none');
+    if (signedUrl) {
+      captions = await env.fetchCaptionText(signedUrl);
+      env.debug('step 5 chars:', captions.text.length);
+      if (captions.text) return found(captions);
+    }
+  }
+  return { ok: false, reason: 'gated' };
 }

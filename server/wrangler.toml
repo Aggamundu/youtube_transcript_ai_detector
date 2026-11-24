@@ -5,11 +5,11 @@ compatibility_date = "2026-10-01"
 # Create the namespaces with `wrangler kv namespace create LIMITS` and `... CACHE`, then paste the ids here.
 [[kv_namespaces]]
 binding = "LIMITS"
-id = "REPLACE_WITH_LIMITS_NAMESPACE_ID"
+id = "cc862b236c9344ba9c50a7ca53f4e721"
 
 [[kv_namespaces]]
 binding = "CACHE"
-id = "REPLACE_WITH_CACHE_NAMESPACE_ID"
+id = "013e8507c3624317893f8cb95d9abe1f"
 
 # The trained classifier (ai-text-detector scripts/serve.py) runs in a Cloudflare Container that only this
 # Worker can reach. `wrangler deploy` builds ../../ai-text-detector/Dockerfile (Docker must be running) and

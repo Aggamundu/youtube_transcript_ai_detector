@@ -155,9 +155,32 @@ describe('getTranscript fallback chain', () => {
     expect(result.ok && result.transcript.text).toBe(PAGE_TEXT);
   });
 
-  it('falls back to the transcript panel when both caption fetches are empty', async () => {
+  it('falls back to the transcript panel when the caption fetches are empty', async () => {
     const result = await getTranscript(VIDEO, makeEnv({ readTranscriptFromDom: async () => CAPTIONS }));
     expect(result.ok && result.transcript).toMatchObject({ text: PAGE_TEXT, lang: 'en', kind: 'asr' });
+  });
+
+  it('tries the transcript panel before the slow wait for the player to load captions', async () => {
+    const triggerCaptionLoad = vi.fn();
+    const result = await getTranscript(
+      VIDEO,
+      makeEnv({ readTranscriptFromDom: async () => CAPTIONS, triggerCaptionLoad }),
+    );
+    expect(result.ok).toBe(true);
+    expect(triggerCaptionLoad).not.toHaveBeenCalled();
+  });
+
+  it('only pokes the player after the panel comes back empty', async () => {
+    const calls: string[] = [];
+    const env = makeEnv({
+      readTranscriptFromDom: async () => {
+        calls.push('panel');
+        return EMPTY_CAPTIONS;
+      },
+      triggerCaptionLoad: () => calls.push('trigger'),
+    });
+    expect(await getTranscript(VIDEO, env)).toEqual({ ok: false, reason: 'gated' });
+    expect(calls).toEqual(['panel', 'trigger']);
   });
 
   it('reports gated when every fallback is empty', async () => {

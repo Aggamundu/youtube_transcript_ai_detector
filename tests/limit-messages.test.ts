@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { requestAnalysis } from '../utils/api';
-import { describeState, PAUSED_MESSAGE, quotaMessage, quotaResetTime, SECTION_NOTE } from '../utils/labels';
+import { describeState, PAUSED_MESSAGE, quotaMessage, quotaResetTime } from '../utils/labels';
 
 const request = { videoId: 'aaaaaaaaaaa', text: 'x', captionKind: 'asr' as const, lang: 'en', installId: 'id' };
 
@@ -26,10 +26,6 @@ describe('limit and pause messages', () => {
     const expected = new Date(Date.UTC(2026, 10, 21, 0, 0)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     expect(quotaResetTime(now)).toBe(expected);
     expect(quotaMessage(now)).toBe(`Daily check limit reached. It resets at ${expected}.`);
-  });
-
-  it('says the overall verdict is more reliable than one section', () => {
-    expect(SECTION_NOTE).toMatch(/overall verdict.*more reliable than any single section/);
   });
 
   it('shows the pause message in the popup summary', () => {

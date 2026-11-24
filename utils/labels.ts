@@ -1,9 +1,6 @@
 import { formatPercent } from './chunks';
 import type { Band, BadgeState, ChunkScore, TranscriptFailure, Verdict } from './types';
 
-export const DISCLAIMER =
-  "Scores estimate how much the writing resembles AI-written scripts. They aren't proof of how a script was made.";
-
 /** Verdict label for a band: likely AI-written, unclear, or likely human-written. */
 export function bandLabel(band: Band): string {
   switch (band) {
@@ -65,11 +62,6 @@ export function chunkSummary(chunks: ChunkScore[]): string {
   return `${high} of ${chunks.length} section${chunks.length === 1 ? '' : 's'} high`;
 }
 
-// Shown above the section breakdown: one ~350-word section is noisier than the average of all of them, and only the
-// overall verdict's false-flag rate was measured (ai-text-detector, 30k human set).
-export const SECTION_NOTE =
-  "The overall verdict combines every section and is more reliable than any single section's score.";
-
 export const PAUSED_MESSAGE = 'Checks are paused right now. Try again later.';
 
 /** Formats when the daily limits reset (midnight UTC, see server/src/limits.ts) as a local time like "5:00 PM". */
@@ -83,7 +75,7 @@ export function quotaMessage(now = new Date()): string {
   return `Daily check limit reached. It resets at ${quotaResetTime(now)}.`;
 }
 
-/** One-line summary of a badge state, used as the Shorts launcher's label. */
+/** One-line summary of a badge state. */
 export function describeState(state: BadgeState): string {
   switch (state.phase) {
     case 'idle':

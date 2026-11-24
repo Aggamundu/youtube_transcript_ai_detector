@@ -2,21 +2,19 @@ import { createRoot, type Root } from 'react-dom/client';
 import Badge from '@/components/Badge';
 import { cardHeightToPlayer } from '@/utils/layout';
 import { getSettings, watchEnabled } from '@/utils/settings';
-import { getVideoIdFromUrl, isShortsUrl } from '@/utils/video-id';
+import { getVideoIdFromUrl } from '@/utils/video-id';
 import { AnalysisController } from './controller';
 import './style.css';
 
 const WATCH_DWELL_MS = 1_000;
-const SHORTS_DWELL_MS = 3_000;
 const PLACEMENT_CHECK_MS = 1_000;
 // YouTube's right-hand column on watch pages (recommendations); unverified against live YouTube.
 const SIDEBAR_SELECTOR = 'ytd-watch-flexy #secondary-inner, ytd-watch-flexy #secondary';
 // The video player on watch pages, whose bottom edge the card lines up with; unverified against live YouTube.
 const PLAYER_SELECTOR = 'ytd-watch-flexy #movie_player, ytd-watch-flexy #player';
 
-/** Returns the sidebar the inline card goes into, or null on pages without one (Shorts, home, search). */
+/** Returns the watch page's sidebar the card goes into, or null on pages without one. */
 function findSidebar(): Element | null {
-  if (isShortsUrl(location.href)) return null;
   return document.querySelector(SIDEBAR_SELECTOR);
 }
 
@@ -25,25 +23,7 @@ export default defineContentScript({
   cssInjectionMode: 'ui',
   async main(ctx) {
     let current: { videoId: string; controller: AnalysisController } | null = null;
-    let floatingRoot: Root | undefined;
     let inlineRoot: Root | undefined;
-
-    // Floating launcher on <body>: used only on Shorts, which have no sidebar.
-    const floating = await createShadowRootUi<Root>(ctx, {
-      name: 'ai-script-check-badge',
-      position: 'inline',
-      anchor: 'body',
-      append: 'last',
-      onMount(container) {
-        floatingRoot = createRoot(container);
-        return floatingRoot;
-      },
-      onRemove(mounted) {
-        mounted?.unmount();
-        floatingRoot = undefined;
-      },
-    });
-    floating.mount();
 
     // Card at the top of the sidebar next to the video; mounted and re-mounted by placeInline().
     const inline = await createShadowRootUi<Root>(ctx, {
@@ -92,17 +72,10 @@ export default defineContentScript({
       else host.style.setProperty('--ais-card-max', `${height}px`);
     };
 
-    /**
-     * Renders the current video's check: in the sidebar card on watch pages (nothing until YouTube has built the
-     * sidebar, so no floating panel flashes on load), and in the floating launcher only on Shorts.
-     */
+    /** Renders the current video's check in the sidebar card (nothing until YouTube has built the sidebar). */
     const render = () => {
       const useInline = placeInline();
-      const useFloating = !useInline && isShortsUrl(location.href);
-      const badge = (variant: 'inline' | 'floating') =>
-        current ? <Badge key={current.videoId} controller={current.controller} variant={variant} /> : null;
-      inlineRoot?.render(useInline ? badge('inline') : null);
-      floatingRoot?.render(useFloating ? badge('floating') : null);
+      inlineRoot?.render(useInline && current ? <Badge key={current.videoId} controller={current.controller} /> : null);
       if (useInline) fitCardToPlayer();
     };
 
@@ -117,7 +90,7 @@ export default defineContentScript({
       current?.controller.dispose();
       current = videoId ? { videoId, controller: new AnalysisController(videoId) } : null;
       render();
-      if (current) void current.controller.init(isShortsUrl(location.href) ? SHORTS_DWELL_MS : WATCH_DWELL_MS);
+      if (current) void current.controller.init(WATCH_DWELL_MS);
     };
 
     sync();

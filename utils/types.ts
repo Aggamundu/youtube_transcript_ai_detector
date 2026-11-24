@@ -72,9 +72,14 @@ export interface Verdict {
   analyzedAt: number;
 }
 
+/** The two parts of a check: fetching the captions on the page, then scoring them on the backend. */
+export type LoadingStep = 'captions' | 'scoring';
+
 export type BadgeState =
   | { phase: 'idle' }
-  | { phase: 'loading' }
+  // step says which part of the check is running and since when (ms epoch), for the progress bar; absent means "captions now".
+  // sections is the expected number of sections to score, known once the transcript is read; it paces the bar.
+  | { phase: 'loading'; step?: LoadingStep; since?: number; sections?: number }
   | { phase: 'result'; verdict: Verdict }
   | { phase: 'unavailable'; reason: TranscriptFailure }
   | { phase: 'error'; message: string }

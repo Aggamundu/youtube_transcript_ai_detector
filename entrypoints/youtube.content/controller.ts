@@ -5,6 +5,8 @@ import type {
   TranscriptResponseMessage,
 } from '@/utils/messages';
 import { WINDOW_SOURCE } from '@/utils/messages';
+import { estimateSections } from '@/utils/progress';
+import { cleanTranscript, countWords, MAX_CHARS } from '@/utils/transcript-gate';
 import type { BadgeState, TranscriptResponse } from '@/utils/types';
 
 const TRANSCRIPT_TIMEOUT_MS = 40_000;
@@ -88,7 +90,7 @@ export class AnalysisController {
       this.setState({ phase: 'result', verdict: cached.verdict });
       return;
     }
-    // Skip the automatic check if one already started (e.g. from the Shorts launcher).
+    // Skip the automatic check if one already started (e.g. from "Try again").
     this.autoTimer = setTimeout(() => {
       if (this.state.phase === 'idle') void this.run();
     }, autoDwellMs);
@@ -97,13 +99,16 @@ export class AnalysisController {
   /** Fetches this video's transcript, sends it for scoring and shows the result. */
   async run() {
     if (this.state.phase === 'loading') return;
-    this.setState({ phase: 'loading' });
+    this.setState({ phase: 'loading', step: 'captions', since: Date.now() });
 
     const transcript = await requestTranscript(this.videoId);
     if (!transcript.ok) {
       this.setState({ phase: 'unavailable', reason: transcript.reason });
       return;
     }
+    // Count words the way the background script will send them, to estimate how long scoring takes.
+    const words = countWords(cleanTranscript(transcript.transcript.text).slice(0, MAX_CHARS));
+    this.setState({ phase: 'loading', step: 'scoring', since: Date.now(), sections: estimateSections(words) });
 
     for (let attempt = 0; attempt <= PENDING_RETRIES; attempt++) {
       let response: BackgroundResponse;

@@ -2,11 +2,12 @@
   --bg: #ffffff;
   --fg: #0f0f0f;
   --muted: #606060;
-  --accent: #4f46e5;
+  /* Brand red from the logo, used for the power button when on. */
+  --accent: #ff0033;
   --accent-fg: #ffffff;
   --off-bg: #e5e5e5;
   --off-fg: #7a7a7a;
-  --ring: rgba(79, 70, 229, 0.25);
+  --ring: rgba(255, 0, 51, 0.22);
   font-family: Roboto, Arial, sans-serif;
   line-height: 1.4;
   color-scheme: light dark;
@@ -17,10 +18,9 @@
     --bg: #212121;
     --fg: #f1f1f1;
     --muted: #aaaaaa;
-    --accent: #6d64f5;
     --off-bg: #303030;
     --off-fg: #8a8a8a;
-    --ring: rgba(109, 100, 245, 0.35);
+    --ring: rgba(255, 0, 51, 0.32);
   }
 }
 
@@ -41,7 +41,7 @@ body {
   padding: 20px 16px 16px;
 }
 
-/* Logo: the sparkle mark on an indigo tile, with the name beside it. */
+/* Logo: the red magnifier-and-play mark, with the name beside it. */
 .logo {
   display: flex;
   align-items: center;
@@ -55,9 +55,8 @@ body {
   justify-content: center;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-fg);
+  /* The logo shows in its own red on the popup background (components/Logo.tsx). */
+  color: var(--accent);
 }
 
 .logo-name {

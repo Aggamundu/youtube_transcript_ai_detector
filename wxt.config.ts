@@ -1,10 +1,17 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'wxt';
 import { APP_NAME } from './utils/brand';
 
-// Backend origin the extension may call; set WXT_API_URL when building for release.
-const apiUrl = process.env.WXT_API_URL ?? 'http://localhost:8787';
+/**
+ * Backend origin the extension may call, read the same way as utils/api.ts reads it: WXT_API_URL from the
+ * environment or the .env files for this mode (.env.production holds the deployed Worker), else local dev.
+ */
+function apiOrigin(mode: string): string {
+  const url = loadEnv(mode, process.cwd(), 'WXT_').WXT_API_URL ?? 'http://localhost:8787';
+  return new URL(url).origin;
+}
 
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
@@ -15,10 +22,11 @@ export default defineConfig({
   webExt: {
     startUrls: ['https://www.youtube.com/watch?v=q6fgVVmdpgY'],
   },
-  manifest: {
+  manifest: ({ mode }) => ({
     name: APP_NAME,
-    description: 'Estimates whether a YouTube video or Short has an AI-written script. Not proof of authorship.',
+    // Shown as the Chrome Web Store summary.
+    description: 'Checks if a YouTube video was written with AI',
     permissions: ['storage'],
-    host_permissions: [`${new URL(apiUrl).origin}/*`],
-  },
+    host_permissions: [`${apiOrigin(mode)}/*`],
+  }),
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import SparkleIcon from '@/components/SparkleIcon';
+import Logo from '@/components/Logo';
 import { APP_NAME } from '@/utils/brand';
 import { getSettings, updateSettings } from '@/utils/settings';
 
@@ -38,7 +38,7 @@ function App() {
     <main className={`popup${on ? ' is-on' : ''}`}>
       <div className="logo">
         <span className="logo-mark">
-          <SparkleIcon size={22} />
+          <Logo size={32} />
         </span>
         <span className="logo-name">{APP_NAME}</span>
       </div>

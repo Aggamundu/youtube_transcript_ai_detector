@@ -1,12 +1,9 @@
 // Seeks YouTube's player from the isolated content script. Setting currentTime on the page's <video> works from
 // the isolated world because the DOM is shared; the selectors are unverified against live YouTube.
 
-/** Returns the video element of the current player: the Shorts player on Shorts pages, else the main player. */
+/** Returns the video element of the watch page's main player. */
 export function findPlayerVideo(doc: Document = document): HTMLVideoElement | null {
-  const selectors = location.pathname.startsWith('/shorts/')
-    ? ['#shorts-player video', 'ytd-reel-video-renderer[is-active] video', '#movie_player video']
-    : ['#movie_player video', 'video.html5-main-video'];
-  for (const selector of selectors) {
+  for (const selector of ['#movie_player video', 'video.html5-main-video']) {
     const video = doc.querySelector<HTMLVideoElement>(selector);
     if (video) return video;
   }

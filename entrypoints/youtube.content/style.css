@@ -21,6 +21,8 @@
   --ais-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
   --ais-scrollbar: rgba(0, 0, 0, 0.22);
   --ais-scrollbar-hover: rgba(0, 0, 0, 0.38);
+  /* Loading progress fill: white in the dark theme; dark grey here, since white would vanish on the white card. */
+  --ais-spinner: #272727;
   --ais-time-bg: #e5e5e5;
   --ais-time-fg: #272727;
   --ais-time-hover: #d9d9d9;
@@ -49,6 +51,7 @@
   --ais-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
   --ais-scrollbar: rgba(255, 255, 255, 0.22);
   --ais-scrollbar-hover: rgba(255, 255, 255, 0.38);
+  --ais-spinner: #ffffff;
   --ais-time-bg: #272727;
   --ais-time-fg: #ffffff;
   --ais-time-hover: #3f3f3f;
@@ -60,116 +63,36 @@
   box-sizing: border-box;
 }
 
-/* Collapsed tab docked to the right edge, below YouTube's masthead. */
-.ais-launcher {
-  position: fixed;
-  top: 88px;
-  right: 0;
-  z-index: 2147483000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 44px;
-  padding: 0 0 0 4px;
-  border: 0;
-  border-radius: 12px 0 0 12px;
-  background: var(--ais-accent);
-  color: var(--ais-accent-fg);
-  box-shadow: var(--ais-shadow);
-  cursor: pointer;
-  transform: translateX(6px);
-  transition: transform 150ms ease;
-}
-
-.ais-launcher:hover,
-.ais-launcher:focus-visible {
-  transform: translateX(0);
-}
-
-.ais-launcher:focus-visible {
-  outline: 2px solid var(--ais-fg);
-  outline-offset: 2px;
-}
-
-/* Result marker on the collapsed tab. */
-.ais-dot {
-  position: absolute;
-  top: 6px;
-  left: 8px;
-  width: 11px;
-  height: 11px;
-  border: 2px solid var(--ais-accent);
-  border-radius: 50%;
-}
-
-.ais-dot.ais-band-few {
-  background: var(--ais-few);
-}
-
-.ais-dot.ais-band-some {
-  background: var(--ais-some);
-}
-
-.ais-dot.ais-band-many {
-  background: var(--ais-many);
-}
-
-.ais-dot.ais-band-insufficient {
-  background: var(--ais-muted);
-}
-
-
-.ais-spinner {
-  display: inline-block;
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: ais-spin 0.8s linear infinite;
-}
-
-@keyframes ais-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Expanded card. */
-.ais-panel {
-  position: fixed;
-  top: 72px;
-  right: 16px;
-  z-index: 2147483000;
-  display: flex;
-  flex-direction: column;
-  width: 340px;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 96px);
-  overflow: hidden;
-  border: 1px solid var(--ais-border);
-  border-radius: 14px;
-  background: var(--ais-bg);
-  color: var(--ais-fg);
-  box-shadow: var(--ais-shadow);
-  animation: ais-in 140ms ease-out;
-}
-
-@keyframes ais-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-}
-
 .ais-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 12px 10px 12px 16px;
   border-bottom: 1px solid var(--ais-border);
+}
+
+/* The inline card's bar sits over the header's bottom edge, so adding or removing it never shifts the content. */
+.ais-header > .ais-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+}
+
+/* Finished: the fill runs to 100%, then the bar fades out (FINISH_MS in Badge.tsx covers both). */
+.ais-progress.ais-progress-done {
+  animation: ais-progress-fade 0.25s ease-in 0.2s forwards;
+}
+
+.ais-progress.ais-progress-done .ais-progress-fill {
+  transition-duration: 0.25s;
+}
+
+@keyframes ais-progress-fade {
+  to {
+    opacity: 0;
+  }
 }
 
 .ais-logo {
@@ -178,9 +101,8 @@
   justify-content: center;
   width: 26px;
   height: 26px;
-  border-radius: 8px;
-  background: var(--ais-accent);
-  color: var(--ais-accent-fg);
+  /* The logo shows in its own red on the card (components/Logo.tsx). */
+  color: #ff0033;
 }
 
 .ais-title {
@@ -212,7 +134,7 @@
   overflow-y: auto;
 }
 
-/* Slim, rounded scrollbar matching the theme; only the floating Shorts panel still scrolls internally. */
+/* Slim, rounded scrollbar matching the theme, for when the card's body scrolls. */
 .ais-body::-webkit-scrollbar {
   width: 10px;
 }
@@ -256,15 +178,37 @@
   cursor: pointer;
 }
 
-.ais-loading {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Loading progress: a thin track with a fill in --ais-spinner (dark grey here, white in the dark theme). */
+.ais-progress {
+  flex: none;
+  height: 4px;
+  background: var(--ais-surface);
+  overflow: hidden;
+}
+
+.ais-progress-fill {
+  height: 100%;
+  background: var(--ais-spinner);
+  transition: width 0.3s ease-out;
+}
+
+.ais-progress-pct {
+  color: var(--ais-fg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Small line under the inline card's header naming the running step. */
+.ais-progress-status {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 12px;
   color: var(--ais-muted);
 }
 
-.ais-loading .ais-spinner {
-  color: var(--ais-accent);
+.ais-header-pct {
+  flex: none;
+  font-size: 13px;
 }
 
 .ais-verdict {
@@ -394,16 +338,6 @@
   color: var(--ais-many-text);
 }
 
-.ais-spinner.ais-spinner-sm {
-  width: 14px;
-  height: 14px;
-  color: var(--ais-accent);
-}
-
-/* Wider card when there is a section breakdown to show. */
-.ais-panel.ais-panel-wide {
-  width: 400px;
-}
 
 .ais-verdict-row {
   display: flex;
@@ -660,13 +594,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ais-launcher,
-  .ais-panel {
+  .ais-progress-fill {
     transition: none;
-    animation: none;
-  }
-
-  .ais-spinner {
-    animation-duration: 2s;
   }
 }

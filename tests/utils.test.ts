@@ -6,9 +6,9 @@ import { getVideoIdFromUrl } from '../utils/video-id';
 const words = (n: number) => Array(n).fill('word').join(' ');
 
 describe('getVideoIdFromUrl', () => {
-  it('reads watch and shorts URLs', () => {
+  it('reads watch URLs and ignores Shorts', () => {
     expect(getVideoIdFromUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
-    expect(getVideoIdFromUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share')).toBe('dQw4w9WgXcQ');
+    expect(getVideoIdFromUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share')).toBeNull();
   });
 
   it('returns null for other pages and bad IDs', () => {
