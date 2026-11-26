@@ -2,6 +2,11 @@ name = "ai-script-check"
 main = "src/index.ts"
 compatibility_date = "2026-10-01"
 
+# The extension calls api.aiscriptcheck.org. workers.dev stays on for installs still on version 1.0.0, which call
+# ai-script-check.ryancepeda2.workers.dev; some school, work and public networks block workers.dev.
+routes = [{ pattern = "api.aiscriptcheck.org", custom_domain = true }]
+workers_dev = true
+
 # Create the namespaces with `wrangler kv namespace create LIMITS` and `... CACHE`, then paste the ids here.
 [[kv_namespaces]]
 binding = "LIMITS"

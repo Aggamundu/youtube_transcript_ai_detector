@@ -14,7 +14,7 @@ A Chrome MV3 extension (WXT + React 19) that estimates whether a YouTube video o
 - `npm run dev` / `npm run build` — develop or build the extension (`.output/chrome-mv3/`); add `:firefox` variants for Firefox
 - `npm run compile` — type-check with `tsc --noEmit`
 - `npm test` — Vitest; run one file with `npx vitest run tests/utils.test.ts`
-- `WXT_API_URL=<origin>` — backend origin baked into the build and the manifest host permission (default `http://localhost:8787`, see `.env.example`)
+- `WXT_API_URL=<origin>` — backend origin baked into the build (default `http://localhost:8787`, see `.env.example`; production is `https://api.aiscriptcheck.org` in `.env.production`). It is deliberately not a manifest host permission: the Worker allows the extension by CORS (`server/src/cors.ts`), so the address can change without Chrome disabling the extension until users approve a new permission. Keep it that way.
 - `server/`: `npm install` then `npm run dev` there to run the Worker; it needs the KV ids in `server/wrangler.toml` and `DETECTOR_URL` (+ secret `DETECTOR_API_KEY`) for the trained classifier, which is the only model (no Haiku or other fallback)
 - Local classifier: in `../ai-text-detector`, run `.venv\Scripts\python.exe scripts\serve.py --model runs\round3\model` (port 8000), and put `DETECTOR_URL=http://127.0.0.1:8000` and `MOCK_MODEL=off` in `server/.dev.vars`
 

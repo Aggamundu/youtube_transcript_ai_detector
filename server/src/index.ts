@@ -1,4 +1,5 @@
 import { detectorToResult, hashTranscript, mockChunkedResult } from './analysis';
+import { preflight, withCors } from './cors';
 import { detectorStub } from './detector';
 import { bump, type KV, today } from './limits';
 
@@ -105,10 +106,11 @@ async function analyze(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  /** Routes requests; only POST /analyze exists. */
+  /** Routes requests; only POST /analyze (and its CORS preflight, see cors.ts) exists. */
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
-    if (request.method === 'POST' && pathname === '/analyze') return analyze(request, env);
+    if (request.method === 'OPTIONS' && pathname === '/analyze') return preflight(request);
+    if (request.method === 'POST' && pathname === '/analyze') return withCors(await analyze(request, env), request);
     return json({ error: 'not found' }, 404);
   },
 };
