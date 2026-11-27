@@ -1,6 +1,8 @@
+import { SERVER, serverUrl } from './server';
 import type { ApiResult, CaptionKind } from './types';
 
-export const API_URL: string = import.meta.env.WXT_API_URL ?? 'http://localhost:8787';
+// To test a particular server (for example on public Wi-Fi), change SERVER in utils/server.ts.
+export const API_URL: string = serverUrl(SERVER, import.meta.env.WXT_API_URL);
 // The first check after the hosted detector has been idle waits for it to start and load the model.
 const TIMEOUT_MS = 120_000;
 
