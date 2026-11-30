@@ -17,6 +17,8 @@ web-ext.config.ts
 # Worker secrets and build output
 .dev.vars
 .wrangler
+# Local env values, such as the Google Analytics ID and secret in .env.production.local
+.env*.local
 
 # Editor directories and files
 .vscode/*

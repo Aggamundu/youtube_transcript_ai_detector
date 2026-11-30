@@ -5,6 +5,11 @@ export type BackgroundRequest =
   | { type: 'getCached'; videoId: string }
   | { type: 'analyze'; transcript: Transcript };
 
+/** Sent by the toolbar popup when it opens, so the background worker can count it (utils/analytics.ts). */
+export interface PopupOpenedMessage {
+  type: 'popupOpened';
+}
+
 export type BackgroundResponse =
   | { status: 'ok'; verdict: Verdict }
   | { status: 'miss' }

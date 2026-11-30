@@ -1,8 +1,8 @@
 {
-  "name": "youtube-ai-script-detector",
+  "name": "youtube-ai-detector",
   "description": "Estimates whether a YouTube video's script was written with AI",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.3",
   "type": "module",
   "scripts": {
     "dev": "wxt",

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Logo from '@/components/Logo';
 import { APP_NAME } from '@/utils/brand';
+import type { PopupOpenedMessage } from '@/utils/messages';
 import { getSettings, updateSettings } from '@/utils/settings';
 
 /** Standard power symbol: an open circle with a vertical bar through the gap at the top. */
@@ -25,6 +26,8 @@ function App() {
 
   useEffect(() => {
     void getSettings().then((settings) => setEnabled(settings.enabled));
+    // Counted by the background worker, which keeps running after the popup closes.
+    void browser.runtime.sendMessage({ type: 'popupOpened' } satisfies PopupOpenedMessage).catch(() => {});
   }, []);
 
   /** Flips the master switch; open YouTube tabs pick up the change immediately. */

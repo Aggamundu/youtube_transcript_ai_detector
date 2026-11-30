@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { trackMany } from './analytics';
 import { requestAnalysis } from './api';
 import { getCachedVerdict, setCachedVerdict } from './cache';
 import { buildChunkScores, cueWordStarts, sanitizeChunks, sanitizeCues, sanitizeProbability } from './chunks';
@@ -78,11 +79,25 @@ async function analyze(transcript: Transcript): Promise<BackgroundResponse> {
   }
 }
 
+/** Counts a result shown on a video page (no video ID is sent), and a flag when it is likely or possibly AI. */
+function trackVerdict(verdict: Verdict, source: 'cache' | 'server') {
+  if (verdict.band === 'insufficient') return;
+  const params = { band: verdict.band, source, sections: verdict.chunks?.length ?? 0 };
+  const flagged = verdict.band === 'many' || verdict.band === 'some';
+  void trackMany([
+    { name: 'script_scanned', params },
+    ...(flagged ? [{ name: 'ai_flagged' as const, params }] : []),
+  ]);
+}
+
 /** Handles one message from a content script. */
 export async function handleRequest(request: BackgroundRequest): Promise<BackgroundResponse> {
   if (request.type === 'getCached') {
     const verdict = await getCachedVerdict(request.videoId);
+    if (verdict) trackVerdict(verdict, 'cache');
     return verdict ? { status: 'ok', verdict } : { status: 'miss' };
   }
-  return analyze(request.transcript);
+  const response = await analyze(request.transcript);
+  if (response.status === 'ok') trackVerdict(response.verdict, 'server');
+  return response;
 }
