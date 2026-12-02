@@ -33,7 +33,7 @@ For the trained classifier (`ai-text-detector`), the backend may also return `pr
 
 Usage analytics: `utils/analytics.ts` sends GA4 Measurement Protocol events from the background worker only (`script_scanned` and `ai_flagged` from `handleRequest` in `utils/analyze.ts`, `popup_opened` via a `popupOpened` message from the popup, and a `daily_active` heartbeat at most once per UTC day). It sends nothing unless `WXT_GA_MEASUREMENT_ID` and `WXT_GA_API_SECRET` are set (in the git-ignored `.env.production.local`), uses `mode: 'no-cors'` so no host permission is needed, and must never send video IDs, URLs, transcripts or the install ID. Keep `PRIVACY.md` (in the public report repo) and the store's privacy answers in line with what it sends.
 
-The toolbar popup shows only the logo and a power button bound to `settings.enabled` (default on); the content script follows changes live through `watchEnabled` and, while off, disposes its controller and renders nothing. The display name lives in `utils/brand.ts` (`APP_NAME`, also used by the manifest). Shared message and state types are in `utils/messages.ts` and `utils/types.ts`.
+The toolbar popup shows only the logo and a power button bound to `settings.enabled` (default on); the content script follows changes live through `watchEnabled` and, while off, disposes its controller and renders nothing. The names live in `utils/brand.ts`: `APP_NAME` (short, shown in the popup and on-page card, and the manifest `short_name`) and `STORE_NAME` (the manifest `name` and Web Store title). Shared message and state types are in `utils/messages.ts` and `utils/types.ts`.
 
 ## Things not yet verified
 

@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig } from 'wxt';
-import { APP_NAME } from './utils/brand';
+import { APP_NAME, STORE_NAME } from './utils/brand';
 
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
@@ -13,7 +13,9 @@ export default defineConfig({
     startUrls: ['https://www.youtube.com/watch?v=q6fgVVmdpgY'],
   },
   manifest: {
-    name: APP_NAME,
+    name: STORE_NAME,
+    // Used where Chrome has little room, such as the toolbar tooltip on some platforms.
+    short_name: APP_NAME,
     // Shown as the Chrome Web Store summary.
     description: "Estimates whether a YouTube video's script was written with AI",
     // No host permission for the backend: the Worker allows the extension by CORS (server/src/cors.ts), so its
